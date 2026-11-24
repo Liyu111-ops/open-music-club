@@ -98,6 +98,7 @@ async function start() {
     console.log(`Open Music Club 已启动：${visibleAddress}`);
   });
   server.on('close', () => {
+    app.locals.listeningRooms.close();
     app.locals.neteaseQr.close();
     neteaseService.close().catch(() => console.error('网易云请求资源关闭失败'));
     app.locals.accessLifecycle.stop().catch(() => console.error('申请邮件任务停止失败'));

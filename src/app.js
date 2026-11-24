@@ -24,6 +24,8 @@ const { createUserProfileRouter } = require('./routes/userProfile.routes');
 const { createFootprintRouter } = require('./routes/footprint.routes');
 const { createAvatarStudioRouter } = require('./routes/avatarStudio.routes');
 const { createFriendsRouter } = require('./routes/friends.routes');
+const { createListeningRoomsRouter } = require('./routes/listeningRooms.routes');
+const { createListeningRoomService } = require('./services/listeningRoom.service');
 const {
   createCsrfProtection,
   createHttpsEnforcement,
@@ -32,6 +34,8 @@ const {
   csrfTokenHandler,
   requestIdMiddleware,
 } = require('./middleware/security');
+
+const LISTENING_ROOMS_PATH = '/api/listening-rooms';
 
 function createApp({
   databasePath,
@@ -100,6 +104,7 @@ function createApp({
   app.locals.security = securityConfig;
   app.locals.twoFactor = twoFactorService;
   app.locals.mail = mailService;
+  app.locals.listeningRooms = createListeningRoomService();
   try {
     app.locals.accessLifecycle = createAccessLifecycleService({
       database,
@@ -200,6 +205,14 @@ function createApp({
     createFriendsRouter({ database, sessionSecret, submitLimiter: rateLimiters?.friendRequests }),
   );
   app.use(
+    LISTENING_ROOMS_PATH,
+    createListeningRoomsRouter({
+      service: app.locals.listeningRooms,
+      limiter: rateLimiters?.listeningRooms,
+      joinLimiter: rateLimiters?.listeningRoomJoin,
+    }),
+  );
+  app.use(
     '/api/me',
     requireLogin,
     ...(rateLimiters ? [rateLimiters.personalLibrary] : []),
@@ -238,18 +251,22 @@ function createApp({
 
   app.use((error, req, res, next) => {
     if (res.headersSent) return next(error);
+    const requestPath = req.path.toLowerCase();
+    const listeningRoomsRequest =
+      requestPath === LISTENING_ROOMS_PATH || requestPath.startsWith(`${LISTENING_ROOMS_PATH}/`);
     const payloadTooLarge = error?.type === 'entity.too.large' || error?.status === 413;
     const invalidJson =
       error?.type === 'entity.parse.failed' &&
-      ['/api/footprint', '/api/me/friends'].some(
-        (prefix) => req.path === prefix || req.path.startsWith(`${prefix}/`),
-      );
+      (listeningRoomsRequest ||
+        ['/api/footprint', '/api/me/friends'].some(
+          (prefix) => req.path === prefix || req.path.startsWith(`${prefix}/`),
+        ));
     const status = payloadTooLarge ? 413 : invalidJson ? 400 : 500;
     securityConfig.logger.error({
       event: 'request_failed',
       requestId: req.requestId,
       method: req.method,
-      path: req.path,
+      path: listeningRoomsRequest ? LISTENING_ROOMS_PATH : req.path,
       status,
       errorName: error?.name,
     });
