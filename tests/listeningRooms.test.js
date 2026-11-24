@@ -1,8 +1,10 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
-const { once } = require('node:events');
+const { EventEmitter, once } = require('node:events');
+const { randomUUID } = require('node:crypto');
 const { afterEach, beforeEach, describe, it } = require('node:test');
 const bcrypt = require('bcrypt');
 const session = require('express-session');
@@ -17,6 +19,59 @@ const ROOT = '/api/listening-rooms';
 const ORIGIN = 'https://music.example.com';
 const PASSWORD = '房间测试账号密码';
 const INITIAL_TIME = 1_800_000_000_000;
+
+function subscribe(server, route, cookie) {
+  return new Promise((resolve, reject) => {
+    const connection = http.get(
+      {
+        host: '127.0.0.1',
+        port: server.address().port,
+        path: route,
+        agent: false,
+        headers: {
+          Accept: 'text/event-stream',
+          Cookie: cookie,
+          Origin: ORIGIN,
+          'X-Forwarded-Proto': 'https',
+        },
+      },
+      (response) => {
+        const emitter = new EventEmitter();
+        const events = [];
+        let pending = '';
+        response.setEncoding('utf8');
+        response.on('data', (chunk) => {
+          pending += chunk;
+          const frames = pending.split('\n\n');
+          pending = frames.pop();
+          for (const frame of frames) {
+            if (frame.startsWith(':')) continue;
+            const [event, data] = frame.split('\n');
+            events.push({ name: event.slice(7), data: JSON.parse(data.slice(6)) });
+          }
+          emitter.emit('frame');
+        });
+        response.on('close', () => emitter.emit('frame'));
+        resolve({
+          status: response.statusCode,
+          headers: response.headers,
+          events,
+          close: () => connection.destroy(),
+          async event(name, predicate = () => true) {
+            const signal = AbortSignal.timeout(3000);
+            for (;;) {
+              const matched = events.find((event) => event.name === name && predicate(event.data));
+              if (matched) return matched.data;
+              if (response.destroyed) throw new Error(`事件流提前关闭，未收到 ${name}`);
+              await once(emitter, 'frame', { signal });
+            }
+          },
+        });
+      },
+    );
+    connection.on('error', reject);
+  });
+}
 
 function openRoomAtFixedTime(t) {
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: INITIAL_TIME });
@@ -78,6 +133,32 @@ describe('一起听歌房间计时', () => {
     tick(85_000);
     assert.equal(service.get(room.id, host.id).id, room.id);
   });
+
+  it('向持续连接报告房主离线、恢复以及恢复期耗尽', (t) => {
+    const { service, host, guest, id, invite, tick } = openRoomAtFixedTime(t);
+    service.join(id, invite.token, guest);
+    const statuses = [];
+    const closed = [];
+    service.subscribe(
+      id,
+      { userId: guest.id, sessionId: '测试会话' },
+      {
+        send: (event, { room }) => statuses.push([event, room.hostOnline]),
+        close: (reason) => closed.push(reason),
+      },
+    );
+    tick(30_000);
+    service.heartbeat(id, host.id);
+    tick(30_000);
+    tick(60_000);
+    assert.deepEqual(statuses, [
+      ['ready', true],
+      ['room', false],
+      ['room', true],
+      ['room', false],
+    ]);
+    assert.deepEqual(closed, ['room-ended']);
+  });
 });
 
 describe('一起听歌房间 API', () => {
@@ -110,10 +191,10 @@ describe('一起听歌房间 API', () => {
   }
 
   async function stopApp() {
+    app.locals.listeningRooms.close();
     await new Promise((resolve, reject) =>
       server.close((error) => (error ? reject(error) : resolve())),
     );
-    app.locals.listeningRooms.close();
     app.locals.database.close();
     server = null;
   }
@@ -146,7 +227,13 @@ describe('一起听歌房间 API', () => {
       await getCsrf();
       return response.body;
     }
-    return { send, getCsrf, login, remember };
+    return {
+      send,
+      getCsrf,
+      login,
+      remember,
+      subscribe: (route) => subscribe(server, route, cookie),
+    };
   }
 
   async function loggedIn(user) {
@@ -354,5 +441,218 @@ describe('一起听歌房间 API', () => {
     await host.send('get', `${ROOT}/${room.id}`).expect(404);
     await guest.send('post', `${ROOT}/${room.id}/join`).send({ token: invite.token }).expect(404);
     assert.notEqual((await createRoom(host)).room.id, room.id);
+  });
+
+  async function openStream(member, url) {
+    const stream = await member.subscribe(`${url}/events`);
+    assert.equal(stream.status, 200);
+    assert.match(stream.headers['content-type'], /^text\/event-stream/);
+    assert.match(stream.headers['cache-control'], /no-store/);
+    assert.equal(stream.headers['x-accel-buffering'], 'no');
+    assert.equal(stream.headers['set-cookie'], undefined);
+    return { stream, ready: await stream.event('ready') };
+  }
+
+  it('信令只投递给本房间指定连接，拒绝跨房间、成员互发及旧连接', async () => {
+    const [host, guest, anotherGuest, outsider] = await Promise.all(
+      users.slice(0, 4).map(loggedIn),
+    );
+    const { room, invite } = await createRoom(host);
+    const url = `${ROOT}/${room.id}`;
+    await client().send('get', `${url}/events`).expect(401);
+    await outsider.send('get', `${url}/events`).set('Accept', 'text/event-stream').expect(404);
+    await host.send('head', `${url}/events`).expect(405);
+    await guest.send('post', `${url}/join`).send({ token: invite.token }).expect(200);
+    await anotherGuest.send('post', `${url}/join`).send({ token: invite.token }).expect(200);
+    const first = await openStream(host, url);
+    const second = await openStream(guest, url);
+    await guest.send('get', `${url}/events`).set('Accept', 'text/html,*/*').expect(406);
+    await guest
+      .send('get', `${url}/events`)
+      .set('Accept', 'text/event-stream')
+      .set('Origin', 'https://other.example.com')
+      .expect(403);
+    const third = await openStream(anotherGuest, url);
+    const { room: otherRoom } = await createRoom(outsider);
+    const other = await openStream(outsider, `${ROOT}/${otherRoom.id}`);
+    const offer = {
+      connectionId: first.ready.connectionId,
+      targetConnectionId: second.ready.connectionId,
+      negotiationId: randomUUID(),
+      type: 'offer',
+      sdp: `v=0\r\na=${'x'.repeat(20_000)}\r\n`,
+    };
+    await host.send('post', `${url}/signals`).unset('X-CSRF-Token').send(offer).expect(403);
+    await host
+      .send('post', `${url}/signals`)
+      .send({ ...offer, sdp: '密钥' })
+      .expect(400);
+    await host.send('post', `${url}/signals`).send(offer).expect(204);
+    assert.deepEqual(await second.stream.event('signal'), {
+      negotiationId: offer.negotiationId,
+      type: 'offer',
+      sdp: offer.sdp,
+      fromUserId: users[0].id,
+      fromConnectionId: offer.connectionId,
+      targetConnectionId: offer.targetConnectionId,
+    });
+    const candidate = {
+      candidate: 'candidate:1 1 udp 1 192.0.2.1 1234 typ host',
+      sdpMid: '0',
+      sdpMLineIndex: 0,
+      usernameFragment: null,
+    };
+    await guest
+      .send('post', `${url}/signals`)
+      .send({
+        connectionId: second.ready.connectionId,
+        targetConnectionId: first.ready.connectionId,
+        negotiationId: offer.negotiationId,
+        type: 'ice',
+        candidates: [candidate],
+      })
+      .expect(204);
+    assert.deepEqual((await first.stream.event('signal')).candidates, [candidate]);
+    await guest
+      .send('post', `${url}/signals`)
+      .send({
+        ...offer,
+        connectionId: second.ready.connectionId,
+        targetConnectionId: third.ready.connectionId,
+      })
+      .expect(403);
+    await host
+      .send('post', `${url}/signals`)
+      .send({
+        ...offer,
+        targetConnectionId: other.ready.connectionId,
+      })
+      .expect(409);
+    await outsider
+      .send('post', `${url}/signals`)
+      .send({
+        ...offer,
+        connectionId: other.ready.connectionId,
+      })
+      .expect(404);
+    const oldHost = await loggedIn(users[0]);
+    await oldHost.send('post', `${url}/signals`).send(offer).expect(409);
+    const replacement = await openStream(guest, url);
+    assert.equal((await second.stream.event('closed')).reason, 'connection-replaced');
+    await host.send('post', `${url}/signals`).send(offer).expect(409);
+    await host
+      .send('post', `${url}/signals`)
+      .send({
+        ...offer,
+        targetConnectionId: replacement.ready.connectionId,
+      })
+      .expect(204);
+    await replacement.stream.event('signal');
+    await third.stream.event('room', ({ peers }) =>
+      peers.some(({ connectionId }) => connectionId === replacement.ready.connectionId),
+    );
+    assert.ok(third.stream.events.every(({ name }) => name !== 'signal'));
+    await anotherGuest.send('delete', `${url}/members/me`).expect(204);
+    assert.equal((await third.stream.event('closed')).reason, 'member-left');
+    await host.send('delete', `${url}/members/me`).expect(204);
+    assert.equal((await replacement.stream.event('closed')).reason, 'room-ended');
+  });
+
+  it('按版本备份房主的播放状态，仅向启用兜底的连接推送并支持重连', async () => {
+    const [host, guest] = await Promise.all(users.slice(0, 2).map(loggedIn));
+    const { room, invite } = await createRoom(host);
+    const url = `${ROOT}/${room.id}`;
+    const owner = await openStream(host, url);
+    await guest.send('post', `${url}/join`).send({ token: invite.token }).expect(200);
+    const listener = await openStream(guest, url);
+    const state = {
+      track: { source: 'local', sourceId: '42' },
+      playing: true,
+      positionMs: 9500,
+      anchorTimeMs: owner.ready.serverTimeMs,
+      version: 3,
+    };
+    const publish = (entry) =>
+      host.send('put', `${url}/playback`).send({
+        connectionId: owner.ready.connectionId,
+        ...entry,
+      });
+    const fallback = (enabled) =>
+      guest.send('put', `${url}/fallback`).send({
+        enabled,
+        connectionId: listener.ready.connectionId,
+      });
+    await guest
+      .send('put', `${url}/playback`)
+      .send({
+        ...state,
+        connectionId: listener.ready.connectionId,
+      })
+      .expect(403);
+    await publish({ ...state, track: { source: 'other', sourceId: '42' } }).expect(400);
+    await publish({ ...state, anchorTimeMs: Date.now() + 60_000 }).expect(400);
+    assert.deepEqual((await publish(state).expect(200)).body.playback, state);
+    await publish({ ...state, version: 2 }).expect(409);
+    await publish({ ...state, positionMs: 9 }).expect(409);
+    await fallback(true).expect(204);
+    assert.deepEqual((await listener.stream.event('playback')).playback, state);
+    await publish(state).expect(200);
+    const next = { ...state, version: 4, track: { source: 'netease', sourceId: '42' } };
+    await publish(next).expect(200);
+    await listener.stream.event('playback', ({ playback }) => playback.version === 4);
+    assert.equal(listener.stream.events.filter(({ name }) => name === 'playback').length, 2);
+    await fallback(false).expect(204);
+    const paused = { ...next, version: 5, playing: false };
+    await publish(paused).expect(200);
+    const reopened = await openStream(guest, url);
+    assert.equal((await listener.stream.event('closed')).reason, 'connection-replaced');
+    assert.equal(listener.stream.events.filter(({ name }) => name === 'playback').length, 2);
+    assert.deepEqual(reopened.ready.playback, paused);
+    await fallback(true).expect(409);
+    app.locals.listeningRooms.close();
+    assert.equal((await reopened.stream.event('closed')).reason, 'server-shutdown');
+  });
+
+  it('空闲心跳撤销已注销的连接，发送前复查停用账号和 2FA 版本', async (t) => {
+    t.mock.timers.enable({ apis: ['setInterval'] });
+    const [host, guest, disabled, changed] = await Promise.all(users.slice(0, 4).map(loggedIn));
+    const { room, invite } = await createRoom(host);
+    const url = `${ROOT}/${room.id}`;
+    const [loggedOutStream, disabledStream, changedStream] = await Promise.all(
+      [guest, disabled, changed].map(async (member) => {
+        await member.send('post', `${url}/join`).send({ token: invite.token }).expect(200);
+        return openStream(member, url);
+      }),
+    );
+    await guest.send('post', '/api/auth/logout').expect(200);
+    await guest.send('get', url).expect(401);
+    t.mock.timers.tick(10_000);
+    assert.equal((await loggedOutStream.stream.event('closed')).reason, 'access-revoked');
+    app.locals.database
+      .prepare("UPDATE users SET status = 'disabled' WHERE id = ?")
+      .run(users[2].id);
+    const setup = await changed.send('post', '/api/auth/2fa/setup').send({ password: PASSWORD });
+    await changed
+      .send('post', '/api/auth/2fa/confirm')
+      .send({ code: generateSync({ secret: setup.body.secret }) })
+      .expect(200);
+    const owner = await openStream(host, url);
+    assert.equal((await disabledStream.stream.event('closed')).reason, 'access-revoked');
+    assert.equal((await changedStream.stream.event('closed')).reason, 'access-revoked');
+    await owner.stream.event('room', ({ peers }) => peers.length === 1);
+    assert.equal(
+      disabledStream.stream.events.some(
+        ({ name, data }) =>
+          name === 'room' && data.peers.some(({ userId }) => userId === users[0].id),
+      ),
+      false,
+    );
+    assert.equal(
+      changedStream.stream.events.some(
+        ({ name, data }) =>
+          name === 'room' && data.peers.some(({ userId }) => userId === users[0].id),
+      ),
+      false,
+    );
   });
 });

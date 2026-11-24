@@ -89,6 +89,12 @@ async function start() {
   app.locals.redisClient = infrastructure.client;
 
   const server = http.createServer(app);
+  const closeServer = server.close.bind(server);
+  server.close = (callback) => {
+    // 先结束持续响应，否则 HTTP 服务会等待这些连接而无法触发 close 事件。
+    app.locals.listeningRooms.close();
+    return closeServer(callback);
+  };
   app.locals.accessLifecycle.start();
   server.requestTimeout = requestTimeout;
   server.headersTimeout = headersTimeout;
@@ -98,7 +104,6 @@ async function start() {
     console.log(`Open Music Club 已启动：${visibleAddress}`);
   });
   server.on('close', () => {
-    app.locals.listeningRooms.close();
     app.locals.neteaseQr.close();
     neteaseService.close().catch(() => console.error('网易云请求资源关闭失败'));
     app.locals.accessLifecycle.stop().catch(() => console.error('申请邮件任务停止失败'));
@@ -110,10 +115,20 @@ async function start() {
 }
 
 if (require.main === module) {
-  start().catch((error) => {
-    console.error(`Open Music Club 启动失败：${error.message}`);
-    process.exitCode = 1;
-  });
+  start()
+    .then((server) => {
+      const stop = () => server.close();
+      process.once('SIGINT', stop);
+      process.once('SIGTERM', stop);
+      server.once('close', () => {
+        process.off('SIGINT', stop);
+        process.off('SIGTERM', stop);
+      });
+    })
+    .catch((error) => {
+      console.error(`Open Music Club 启动失败：${error.message}`);
+      process.exitCode = 1;
+    });
 }
 
 module.exports = { start };
