@@ -13,6 +13,7 @@ export interface PlayerDisplay {
   expanded: boolean;
   playerVisible: boolean;
   queueOpen: boolean;
+  following?: boolean;
   liked: boolean;
   playerLikeDisabled: boolean;
   previousDisabled: boolean;
@@ -32,4 +33,5 @@ export interface PlayerDisplayActions {
   seek(fraction: number): void;
   changeVolume(value: number): void;
   onPlayerQueueToggle(): void;
+  onOpenRoom?(): void;
 }

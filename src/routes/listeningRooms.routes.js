@@ -109,6 +109,11 @@ function createListeningRoomsRouter({ service, limiter, joinLimiter }) {
     return res.json({ success: true, room: service.get(req.params.id, req.user.id) });
   });
 
+  router.get('/:id/clock', (req, res) => {
+    service.get(req.params.id, req.user.id);
+    return res.json({ success: true, serverTimeMs: Date.now() });
+  });
+
   router.head('/:id/events', (req, res) => res.set('Allow', 'GET').status(405).end());
   router.get('/:id/events', (req, res) => {
     if (res.destroyed) return;

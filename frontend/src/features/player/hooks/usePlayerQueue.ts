@@ -23,6 +23,7 @@ interface PersistenceOptions {
   load(): Promise<SearchItem[]>;
   save(tracks: TrackReference[]): Promise<unknown>;
   notice(message: string): void;
+  onReady?(): void;
 }
 interface PersistencePort {
   changed(options?: { replace?: boolean }): void;
@@ -42,6 +43,7 @@ export function usePlayerQueue({
   collectionNotice,
   setQueueOpen,
   onAdded,
+  onPersonalQueueReady,
   createPersistence,
 }: {
   queue: PlayerQueuePort;
@@ -53,6 +55,7 @@ export function usePlayerQueue({
   collectionNotice(message: string): void;
   setQueueOpen(open: boolean): void;
   onAdded(): void;
+  onPersonalQueueReady?(): void;
   createPersistence(options: PersistenceOptions): PersistencePort;
 }) {
   const [queueVersion, setQueueVersion] = useState(0);
@@ -60,30 +63,44 @@ export function usePlayerQueue({
   const queueRef = useRef(queue);
   queueRef.current = queue;
   const persistenceRef = useRef<PersistencePort | null>(null);
+  const queueReadyRef = useRef(onPersonalQueueReady);
+  queueReadyRef.current = onPersonalQueueReady;
+  const activeQueue = useCallback(() => player.roomQueue?.() ?? queueRef.current, [player]);
+  const following = () => player.roomRole?.() === 'member';
+  const commitQueue = useCallback(
+    (options?: { replace?: boolean }) => {
+      setQueueVersion((version) => version + 1);
+      if (!player.roomRole?.()) persistenceRef.current?.changed(options);
+      else player.roomQueueChanged?.();
+    },
+    [player],
+  );
   const enqueueTrack = useCallback(
     (track: SearchItem) => {
-      if (disposedRef.current) return;
-      const items = queueRef.current.items;
+      if (disposedRef.current || following()) return;
+      const current = activeQueue();
+      const items = current.items;
       if (items.length >= 500 && !items.some((item) => item.key === track.key)) {
         collectionNotice('播放队列最多保存 500 首，请先移除部分歌曲');
         return;
       }
-      queueRef.current.add(track);
-      setQueueVersion((version) => version + 1);
-      persistenceRef.current?.changed();
+      current.add(track);
+      commitQueue();
       onAdded();
     },
-    [collectionNotice, onAdded],
+    [activeQueue, collectionNotice, commitQueue, onAdded],
   );
-
-  const commitQueue = useCallback(() => {
-    setQueueVersion((version) => version + 1);
-    persistenceRef.current?.changed();
-  }, []);
 
   const handleReorder = useCallback(
     (items: SearchItem[], movedKey?: string) => {
-      const current = queueRef.current;
+      if (following()) return;
+      const current = activeQueue();
+      // 拖拽可能在切换播放模式前开始，只接受当前队列自己的排列。
+      if (
+        items.length !== current.items.length ||
+        items.some((item) => !current.items.some((entry) => entry.key === item.key))
+      )
+        return;
       const previousKeys = current.items.map((item) => item.key);
       const key =
         movedKey && items.some((item) => item.key === movedKey)
@@ -94,30 +111,29 @@ export function usePlayerQueue({
       const destination = key ? items.findIndex((item) => item.key === key) : -1;
       setQueueOrderStatus(destination >= 0 ? `歌曲已移动到第 ${destination + 1} 位` : '');
     },
-    [commitQueue],
+    [activeQueue, commitQueue],
   );
 
   const play = useCallback((track: SearchItem) => player.play(track), [player]);
   const replaceAndPlay = useCallback(
     async (tracks: readonly SearchItem[]) => {
-      if (disposedRef.current) return;
+      if (disposedRef.current || following()) return;
       const songs = tracks.filter((track) => track.kind === 'song');
       if (!songs.length) return;
       if (songs.length > 500) {
         collectionNotice('专辑曲目超过播放队列 500 首上限');
         return;
       }
-      queueRef.current.restore(songs);
+      activeQueue().restore(songs);
       player.clear();
-      setQueueVersion((version) => version + 1);
-      persistenceRef.current?.changed({ replace: true });
+      commitQueue({ replace: true });
       try {
-        await player.play(queueRef.current.items[0]);
+        await player.play(songs[0]);
       } catch {
         collectionNotice('专辑播放失败，请重新尝试播放。');
       }
     },
-    [collectionNotice, player],
+    [activeQueue, collectionNotice, commitQueue, player],
   );
   const playSafely = useCallback(
     (track: SearchItem) => {
@@ -133,30 +149,32 @@ export function usePlayerQueue({
   );
   const removeQueueItem = useCallback(
     (key: string) => {
-      queueRef.current.remove(key);
+      if (following()) return;
+      activeQueue().remove(key);
       if (stateRef.current.track?.key === key) player.clear();
       commitQueue();
     },
-    [commitQueue, player],
+    [activeQueue, commitQueue, player],
   );
   const clearQueue = useCallback(() => {
-    queueRef.current.clear();
+    if (following()) return;
+    activeQueue().clear();
     player.clear();
     commitQueue();
     setQueueOpen(false);
-  }, [commitQueue, player, setQueueOpen]);
+  }, [activeQueue, commitQueue, player, setQueueOpen]);
   const playPrevious = useCallback(() => {
     const track = stateRef.current.track;
     if (!track) return;
-    const previous = queueRef.current.previous(track.key);
+    const previous = activeQueue().previous(track.key);
     if (previous) playSafely(previous);
-  }, [playSafely]);
+  }, [activeQueue, playSafely]);
   const playNext = useCallback(() => {
     const track = stateRef.current.track;
     if (!track) return;
-    const next = queueRef.current.next(track.key);
+    const next = activeQueue().next(track.key);
     if (next) playSafely(next);
-  }, [playSafely]);
+  }, [activeQueue, playSafely]);
   const togglePlayback = useCallback(() => {
     if (!stateRef.current.track) {
       playSafely(defaultTrackRef.current);
@@ -184,16 +202,18 @@ export function usePlayerQueue({
 
   // 持久化服务保持原有串行写入与加载竞争处理；视图卸载只销毁该服务，不销毁注入的播放器。
   useEffect(() => {
+    const personalQueue = queueRef.current;
     const service = createPersistence({
-      read: () => queueRef.current.items,
+      read: () => personalQueue.items,
       load: async () => (await personalLibraryRef.current.queue()).map(toPersonalSong),
       save: (tracks) => personalLibraryRef.current.saveQueue(tracks),
       restore: (tracks) => {
-        queueRef.current.restore(tracks);
+        personalQueue.restore(tracks);
         setQueueVersion((version) => version + 1);
         persistenceRef.current?.changed();
       },
       notice: (message) => collectionNotice(message),
+      onReady: () => queueReadyRef.current?.(),
     });
     persistenceRef.current = service;
     const retryQueue = () => {
@@ -211,15 +231,18 @@ export function usePlayerQueue({
       service.destroy();
       if (persistenceRef.current === service) persistenceRef.current = null;
     };
-  }, [collectionNotice]);
+  }, [collectionNotice, queue]);
 
-  const queueSnapshot = useMemo(() => [...queue.items], [queue, queueVersion]);
+  const displayed = activeQueue();
+  const queueSnapshot = useMemo(() => [...displayed.items], [displayed, queueVersion]);
   const removeQueueTrack = useCallback(
     (item: SearchItem) => removeQueueItem(item.key),
     [removeQueueItem],
   );
 
   return {
+    following: following(),
+    activeQueue: displayed,
     queueVersion,
     queueOrderStatus,
     queueSnapshot,

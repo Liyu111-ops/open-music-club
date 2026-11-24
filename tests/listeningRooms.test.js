@@ -289,6 +289,10 @@ describe('一起听歌房间 API', () => {
       members: [{ id: users[0].id, nickname: users[0].nickname }],
     });
     await host.send('get', `${ROOT}/${room.id}`).expect(200, { success: true, room });
+    const beforeClock = Date.now();
+    const clock = await host.send('get', `${ROOT}/${room.id}/clock`).expect(200);
+    assert.ok(beforeClock <= clock.body.serverTimeMs && clock.body.serverTimeMs <= Date.now());
+    await anonymous.send('get', `${ROOT}/${room.id}/clock`).expect(401);
     await host.send('post', ROOT).expect(409);
     const retry = await loggedIn(users[0]);
     await retry.send('get', `${ROOT}/current`).expect(200, { success: true, room });
@@ -325,6 +329,7 @@ describe('一起听歌房间 API', () => {
     const url = `${ROOT}/${room.id}`;
     const missing = await outsider.send('get', `${ROOT}/00000000-0000-4000-8000-000000000000`);
     const forbidden = await outsider.send('get', url).expect(404);
+    await outsider.send('get', `${url}/clock`).expect(404);
     assert.equal(forbidden.body.message, missing.body.message);
     await outsider.send('delete', `${url}/members/me`).expect(404);
     await guest.send('post', `${url}/join`).send({ token: invite.token }).expect(200);

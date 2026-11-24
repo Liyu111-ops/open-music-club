@@ -7,6 +7,7 @@ type QueuePersistenceOptions = {
   load(): Promise<SearchItem[]>;
   save(tracks: TrackReference[]): Promise<unknown>;
   notice(message: string): void;
+  onReady?(): void;
 };
 
 export function createQueuePersistence(options: QueuePersistenceOptions) {
@@ -63,6 +64,7 @@ export function createQueuePersistence(options: QueuePersistenceOptions) {
         );
         observed = JSON.stringify(references());
         ready = true;
+        options.onReady?.();
         recovered();
         void flush();
       } catch {

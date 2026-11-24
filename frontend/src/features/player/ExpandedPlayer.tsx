@@ -31,6 +31,7 @@ export function ExpandedPlayer({
     state,
     expanded,
     queueOpen,
+    following,
     liked,
     playerLikeDisabled,
     previousDisabled,
@@ -60,6 +61,7 @@ export function ExpandedPlayer({
     seek,
     changeVolume,
     onPlayerQueueToggle,
+    onOpenRoom,
   } = actions;
   const { expandedSectionRef, closeButtonRef, expandedQueueToggleRef, lyricScrollRef } = refs;
   return (
@@ -124,7 +126,10 @@ export function ExpandedPlayer({
           <ExpandedPlayerControls
             active={expanded}
             playing={Boolean(activeTrack && !state.paused)}
-            seekable={Boolean(activeTrack && Number.isFinite(state.duration) && state.duration > 0)}
+            following={following}
+            seekable={Boolean(
+              !following && activeTrack && Number.isFinite(state.duration) && state.duration > 0,
+            )}
             fraction={
               activeTrack && Number.isFinite(state.duration) && state.duration > 0
                 ? Math.min(1, Math.max(0, state.currentTime / state.duration))
@@ -146,6 +151,7 @@ export function ExpandedPlayer({
             onSeek={seek}
             onVolume={changeVolume}
             onQueue={onPlayerQueueToggle}
+            onOpenRoom={onOpenRoom}
           />
         </section>
         <section className="player-expanded-lyrics" aria-label="歌词">
@@ -170,7 +176,10 @@ export function ExpandedPlayer({
                     type="button"
                     aria-current={index === lyricIndex ? 'true' : undefined}
                     disabled={
-                      !activeTrack || !Number.isFinite(state.duration) || state.duration <= 0
+                      following ||
+                      !activeTrack ||
+                      !Number.isFinite(state.duration) ||
+                      state.duration <= 0
                     }
                     onClick={() => seek(line.time / state.duration)}
                   >

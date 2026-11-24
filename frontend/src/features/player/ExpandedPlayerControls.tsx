@@ -6,6 +6,7 @@ import { Icon } from '../../shared/react/ui.tsx';
 export function ExpandedPlayerControls(props: {
   active: boolean;
   playing: boolean;
+  following?: boolean;
   seekable: boolean;
   fraction: number;
   current: string;
@@ -22,6 +23,7 @@ export function ExpandedPlayerControls(props: {
   onSeek(fraction: number): void;
   onVolume(value: number): void;
   onQueue(): void;
+  onOpenRoom?(): void;
 }) {
   return (
     <div className="expanded-player-controls" aria-label="完整播放器控制">
@@ -58,6 +60,7 @@ export function ExpandedPlayerControls(props: {
           type="button"
           data-expanded-toggle
           aria-label={props.playing ? '暂停' : '播放'}
+          disabled={props.following}
           onClick={props.onToggle}
         >
           <Icon name={props.playing ? 'playerPause' : 'playerPlay'} filled />
@@ -100,11 +103,17 @@ export function ExpandedPlayerControls(props: {
           aria-label="播放队列"
           aria-expanded={props.queueOpen}
           aria-controls="player-queue-panel"
+          disabled={props.following}
           onClick={props.onQueue}
         >
           <Icon name="queue" />
           <span>{props.queueCount}</span>
         </button>
+        {props.onOpenRoom && (
+          <button type="button" data-expanded-listening-room onClick={props.onOpenRoom}>
+            一起听
+          </button>
+        )}
       </div>
     </div>
   );

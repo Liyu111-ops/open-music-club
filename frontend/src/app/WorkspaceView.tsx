@@ -65,6 +65,8 @@ export function WorkspaceView({
     footprintRevision = 0,
     recentPlaybackRevision = 0,
     onLogout,
+    onOpenRoom,
+    onPersonalQueueReady,
     initialIndex = 0,
   } = workspace;
   const { archive, sceneContainer, library, playerView, settings, user, footprint, inputRef } =
@@ -225,6 +227,8 @@ export function WorkspaceView({
           defaultTrack={albumTrack(selected)}
           onExpandedChanged={onExpandedChanged}
           collectionChanged={collectionChanged}
+          onOpenRoom={onOpenRoom}
+          onPersonalQueueReady={onPersonalQueueReady}
         />
       </div>
       {songQuery && (

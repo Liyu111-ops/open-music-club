@@ -14,6 +14,43 @@ export type PlayerState = Readonly<{
 }>;
 export type PlayerController = ReturnType<typeof createPlayerController>;
 
+type RoomMode =
+  | { role: 'member' }
+  | {
+      role: 'host';
+      queue: MusicQueue;
+      onPlayback(state: PlayerState): void;
+      onQueueChange?(tracks: readonly MusicItem[]): void;
+    };
+
+function waitForMetadata(audio: HTMLAudioElement, signal: AbortSignal) {
+  if (audio.error) return Promise.reject(new Error('音频加载失败'));
+  if (audio.readyState >= 1 && Number.isFinite(audio.duration)) return Promise.resolve();
+  return new Promise<void>((resolve, reject) => {
+    const cleanup = () => {
+      audio.removeEventListener('loadedmetadata', loaded);
+      audio.removeEventListener('error', failed);
+      signal.removeEventListener('abort', aborted);
+    };
+    const loaded = () => {
+      cleanup();
+      resolve();
+    };
+    const failed = () => {
+      cleanup();
+      reject(new Error('音频加载失败'));
+    };
+    const aborted = () => {
+      cleanup();
+      reject(new DOMException('播放已取消', 'AbortError'));
+    };
+    audio.addEventListener('loadedmetadata', loaded, { once: true });
+    audio.addEventListener('error', failed, { once: true });
+    signal.addEventListener('abort', aborted, { once: true });
+    if (signal.aborted) aborted();
+  });
+}
+
 // 认证后的应用会话创建一次；页面只使用动作和状态，不持有音频元素。
 export function createPlayerController(options: {
   queue: MusicQueue;
@@ -33,6 +70,9 @@ export function createPlayerController(options: {
   let error: string | null = null;
   let restored = false;
   let started = false;
+  let room: RoomMode | null = null;
+  let personalTrack: MusicItem | null = null;
+  let seekTimer: ReturnType<typeof setTimeout> | undefined;
   const snapshot = (): PlayerState => ({
     track,
     restored,
@@ -51,6 +91,22 @@ export function createPlayerController(options: {
     pending?.abort();
     pending = null;
   };
+  const publish = () => {
+    clearTimeout(seekTimer);
+    if (room?.role === 'host') room.onPlayback(snapshot());
+  };
+  const currentQueue = () => (room?.role === 'host' ? room.queue : options.queue);
+  const clearTrack = () => {
+    cancel();
+    audio.pause();
+    analysis.reset();
+    audio.removeAttribute('src');
+    track = null;
+    restored = false;
+    started = false;
+    error = null;
+    update();
+  };
   async function startAudio(current: number, selected: MusicItem) {
     await audio.play();
     if (disposed || current !== request || track !== selected || started) return;
@@ -63,7 +119,7 @@ export function createPlayerController(options: {
     }
   }
   async function play(next: MusicItem) {
-    if (disposed) return;
+    if (disposed || room?.role === 'member') return;
     const preparation = analysis.prepare();
     // 立即接住恢复失败，避免等待取址时产生未处理的 Promise。
     const prepared = preparation.then(
@@ -88,15 +144,62 @@ export function createPlayerController(options: {
     error = null;
     update();
     await startAudio(current, next);
+    if (!disposed && current === request) publish();
   }
   const next = async () => {
-    const item = track && options.queue.next(track.key);
-    if (item) await play(item);
+    if (room?.role === 'member') return;
+    const item = track && currentQueue().next(track.key);
+    if (item) return play(item);
+    publish();
   };
   const previous = async () => {
-    const item = track && options.queue.previous(track.key);
+    if (room?.role === 'member') return;
+    const item = track && currentQueue().previous(track.key);
     if (item) await play(item);
   };
+  async function applyRoomPlayback(
+    nextTrack: MusicItem | null,
+    playing: boolean,
+    targetSeconds: () => number,
+  ) {
+    if (disposed || !room) return;
+    if (!nextTrack) return clearTrack();
+    const sameTrack =
+      !restored &&
+      !audio.error &&
+      track?.source === nextTrack.source &&
+      track.sourceId === nextTrack.sourceId &&
+      Boolean(audio.getAttribute('src'));
+    if (!sameTrack || !playing) audio.pause();
+    cancel();
+    const current = request;
+    const controller = new AbortController();
+    pending = controller;
+    if (!sameTrack) {
+      const url = await options.resolveUrl(nextTrack, controller.signal);
+      if (disposed || current !== request) return;
+      analysis.reset();
+      audio.preload = 'metadata';
+      audio.src = url;
+      track = nextTrack;
+      restored = false;
+      started = true;
+      error = null;
+      audio.load();
+      update();
+    }
+    await waitForMetadata(audio, controller.signal);
+    if (disposed || current !== request) return;
+    const position = Math.min(audio.duration, Math.max(0, targetSeconds()));
+    if (
+      Number.isFinite(position) &&
+      Math.abs(audio.currentTime - position) > (sameTrack && playing ? 0.4 : 0.025)
+    ) {
+      audio.currentTime = position;
+    }
+    if (playing && audio.paused) await audio.play();
+    if (!disposed && current === request) update();
+  }
   const ended = () => {
     update();
     void next().catch(() => undefined);
@@ -120,19 +223,59 @@ export function createPlayerController(options: {
       restored = true;
       update();
     },
+    roomRole: () => room?.role ?? null,
+    roomQueue: () => (room?.role === 'host' ? room.queue : null),
+    roomQueueChanged() {
+      if (room?.role === 'host') room.onQueueChange?.(room.queue.items);
+    },
+    enterRoom(mode: RoomMode) {
+      if (disposed || room) return;
+      personalTrack = track;
+      room = mode;
+      if (mode.role === 'member') clearTrack();
+      else {
+        cancel();
+        update();
+      }
+    },
+    leaveRoom() {
+      if (!room || disposed) return;
+      room = null;
+      clearTimeout(seekTimer);
+      audio.preload = 'none';
+      clearTrack();
+      track = personalTrack;
+      personalTrack = null;
+      restored = Boolean(track);
+      update();
+    },
+    prepareRoomAudio: () => analysis.prepare(),
+    pauseRoomPlayback() {
+      if (!room || disposed) return;
+      cancel();
+      audio.pause();
+      update();
+    },
+    applyRoomPlayback,
     play,
     next,
     previous,
     readAudioBands: analysis.read,
     resetAudioBands: analysis.reset,
     async toggle() {
-      if (disposed || !track) return;
+      if (disposed || !track || room?.role === 'member') return;
       if (restored) return play(track);
       if (audio.paused) {
         const current = request;
         await analysis.prepare();
-        if (!disposed && track && current === request) await startAudio(current, track);
-      } else audio.pause();
+        if (!disposed && track && current === request) {
+          await startAudio(current, track);
+          if (!disposed && current === request) publish();
+        }
+      } else {
+        audio.pause();
+        publish();
+      }
     },
     setVolume(volume: number) {
       if (!disposed) {
@@ -141,26 +284,30 @@ export function createPlayerController(options: {
       }
     },
     seek(fraction: number) {
-      if (!disposed && track && !restored && Number.isFinite(audio.duration)) {
+      if (
+        !disposed &&
+        room?.role !== 'member' &&
+        track &&
+        !restored &&
+        Number.isFinite(audio.duration)
+      ) {
         audio.currentTime = Math.min(audio.duration, Math.max(0, fraction * audio.duration));
         update();
+        if (room?.role === 'host') {
+          clearTimeout(seekTimer);
+          seekTimer = setTimeout(publish, 120);
+        }
       }
     },
     clear() {
-      if (disposed) return;
-      cancel();
-      audio.pause();
-      analysis.reset();
-      audio.removeAttribute('src');
-      track = null;
-      restored = false;
-      started = false;
-      error = null;
-      update();
+      if (disposed || room?.role === 'member') return;
+      clearTrack();
+      publish();
     },
     destroy() {
       if (disposed) return;
       disposed = true;
+      clearTimeout(seekTimer);
       cancel();
       events.forEach((event) => audio.removeEventListener(event, update));
       audio.removeEventListener('ended', ended);
