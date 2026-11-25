@@ -1,5 +1,8 @@
-.listening-room-dialog h2 {
-  margin-bottom: 12px;
+.user-create-dialog.listening-room-dialog {
+  box-sizing: border-box;
+  width: min(560px, calc(100% - 36px));
+  max-height: calc(100dvh - 36px);
+  padding: 52px clamp(18px, 4vw, 32px) clamp(18px, 4vw, 32px);
 }
 .listening-room-dialog p {
   margin-block: 12px;
@@ -23,8 +26,18 @@
 .listening-room-members small {
   flex-shrink: 0;
 }
-.listening-room-invite input {
-  margin-top: 8px;
+.listening-room-entry {
+  display: grid;
+  gap: 12px;
+}
+.listening-room-entry-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.listening-room-dialog .listening-room-entry p {
+  margin: 0;
 }
 .listening-room-actions {
   flex-wrap: wrap;

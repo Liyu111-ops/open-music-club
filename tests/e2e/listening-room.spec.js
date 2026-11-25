@@ -1,6 +1,6 @@
 const { test, expect, installBusinessScene } = require('./business-test');
 const { useIsolatedBusinessServer } = require('./isolated-server');
-const { AVATAR, AVATAR_OTHER, CLOUD, wave } = require('./fixtures');
+const { AVATAR, AVATAR_OTHER, CLOUD, PASSWORD, wave } = require('./fixtures');
 const { generateSync } = require('otplib');
 
 const port = 4344;
@@ -88,6 +88,113 @@ const rtcSignal = (page, type) =>
       request.postDataJSON()?.type === type
     );
   });
+
+test('播放器弹窗同时提供创建和加入，粘贴本站邀请后在当前页面入房', async ({
+  context,
+  page,
+  browser,
+}) => {
+  const guestContext = await browser.newContext({ baseURL: origin, reducedMotion: 'reduce' });
+  await installBusinessScene(guestContext);
+  await Promise.all([installAudioProbe(context), installAudioProbe(guestContext)]);
+  try {
+    await login(context.request, AVATAR);
+    await login(guestContext.request, PASSWORD);
+    const guest = await guestContext.newPage();
+    await page.goto('/library');
+    await mouseAtPlayer(page);
+    await page.locator('[data-player-listening-room]').click();
+    await roomDialog(page).getByRole('button', { name: '创建房间' }).click();
+    const hostInvite = roomDialog(page).getByRole('textbox', { name: '邀请链接' });
+    await expect(hostInvite).toHaveValue(/\/listen-together#room=.+&token=.+/);
+    const link = new URL(await hostInvite.inputValue());
+
+    await guest.goto('/user');
+    await mouseAtPlayer(guest);
+    await guest.locator('[data-player-listening-room]').click();
+    const dialog = roomDialog(guest);
+    const create = dialog.getByRole('button', { name: '创建房间' });
+    const join = dialog.getByRole('button', { name: '加入房间' });
+    const field = dialog.getByRole('textbox', { name: '邀请链接' });
+    await expect(create).toBeVisible();
+    await expect(join).toBeDisabled();
+    for (const action of [create, join]) {
+      await expect(action.getByText(/房间$/)).toHaveCSS('text-decoration-line', 'underline');
+      await expect(action.locator('[data-ui-icon="right"]')).toHaveCount(1);
+      await expect(action).toHaveCSS('border-top-width', '0px');
+      await expect(action).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    }
+    await expect(dialog.getByText('一起听', { exact: true })).toHaveCount(0);
+    await expect(dialog.getByText('邀请链接', { exact: true })).toHaveCount(0);
+    expect(await field.evaluate((input) => getComputedStyle(input.form).borderTopWidth)).toBe(
+      '0px',
+    );
+
+    const desktop = guest.viewportSize();
+    for (const viewport of [desktop, { width: 390, height: 844 }, { width: 320, height: 640 }]) {
+      await guest.setViewportSize(viewport);
+      await expect
+        .poll(() =>
+          dialog.evaluate((element) => {
+            const panel = element.getBoundingClientRect();
+            const field = element.querySelector('input').getBoundingClientRect();
+            const [create, join] = [...element.querySelectorAll('form [data-modal-action]')].map(
+              (button) => button.getBoundingClientRect(),
+            );
+            const padding = Number.parseFloat(getComputedStyle(element).paddingBottom);
+            const gap = join.top - field.bottom;
+            return {
+              withinViewport: panel.left >= 0 && panel.right <= window.innerWidth,
+              sameRow: Math.abs(create.top - join.top) < 1 && create.right < join.left,
+              atRight: Math.abs(join.right - field.right) < 1,
+              atBottom: Math.abs(panel.bottom - join.bottom - padding - element.clientTop) < 1,
+              compactGap: gap > 0 && gap <= 16,
+            };
+          }),
+        )
+        .toEqual({
+          withinViewport: true,
+          sameRow: true,
+          atRight: true,
+          atBottom: true,
+          compactGap: true,
+        });
+    }
+    await guest.setViewportSize(desktop);
+
+    const isJoinRequest = (request) =>
+      request.method() === 'POST' && request.url().endsWith('/join');
+    const requests = [];
+    guest.on('request', (request) => {
+      if (isJoinRequest(request)) requests.push(request);
+    });
+    await field.fill(`https://other.example${link.pathname}${link.hash}`);
+    await join.click();
+    await expect(dialog.getByRole('alert')).toContainText('请输入本站有效的');
+    expect(requests).toHaveLength(0);
+
+    const fragment = new URLSearchParams(link.hash.slice(1));
+    const token = fragment.get('token');
+    fragment.set('token', `${token[0] === 'A' ? 'B' : 'A'}${token.slice(1)}`);
+    await field.fill(`${link.origin}${link.pathname}#${fragment}`);
+    await join.click();
+    await expect(dialog.getByRole('status')).toContainText('邀请已失效或不存在');
+
+    await field.fill(` ${link.href} `);
+    const joined = guest.waitForResponse((response) => isJoinRequest(response.request()));
+    await field.press('Enter');
+    expect((await joined).status()).toBe(200);
+    await expect(dialog.getByRole('list', { name: '房间成员' }).getByRole('listitem')).toHaveCount(
+      2,
+    );
+    await expect(guest).toHaveURL(`${origin}/user`);
+    await expect(roomDialog(page).getByRole('listitem')).toHaveCount(2);
+    await roomDialog(page).getByRole('button', { name: '结束房间' }).click();
+    await expect(dialog.getByRole('status')).toContainText('房间已结束');
+  } finally {
+    await guestContext.close();
+  }
+});
 
 test('两位成员通过邀请交换 WebRTC 信令，刷新后用 SSE 跟播并保留个人队列', async ({
   context,

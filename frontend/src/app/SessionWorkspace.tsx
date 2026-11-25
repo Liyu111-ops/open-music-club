@@ -41,7 +41,7 @@ export function SessionWorkspace({
   const join = async (link: RoomInviteLink) => {
     const joined = await room.current?.join(link);
     if (joined) {
-      navigate(workspacePaths.archive, { replace: true });
+      if (invitationRoute) navigate(workspacePaths.archive, { replace: true });
       setPanelOpen(true);
     }
   };

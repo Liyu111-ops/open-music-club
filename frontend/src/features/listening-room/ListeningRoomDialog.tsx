@@ -1,6 +1,11 @@
 import { useId, useState } from 'react';
 import { Modal, ModalAction } from '../../shared/react/ui.tsx';
-import { listeningRoomPath, roomInviteFragment, type RoomInviteLink } from './invite.ts';
+import {
+  listeningRoomPath,
+  readRoomInviteUrl,
+  roomInviteFragment,
+  type RoomInviteLink,
+} from './invite.ts';
 import type { ListeningRoomView } from './room-view.ts';
 
 const connectionLabels: Record<ListeningRoomView['status'], string> = {
@@ -9,6 +14,63 @@ const connectionLabels: Record<ListeningRoomView['status'], string> = {
   fallback: '服务器同步',
   reconnecting: '正在重新连接',
 };
+
+function RoomEntry({
+  busy,
+  queueReady,
+  onCreate,
+  onJoin,
+}: {
+  busy: boolean;
+  queueReady: boolean;
+  onCreate(): void;
+  onJoin(invite: RoomInviteLink): void;
+}) {
+  const errorId = useId();
+  const [link, setLink] = useState('');
+  const [invalid, setInvalid] = useState(false);
+  return (
+    <form
+      className="listening-room-entry"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (busy) return;
+        const invite = readRoomInviteUrl(link, window.location.origin);
+        setInvalid(!invite);
+        if (invite) onJoin(invite);
+      }}
+    >
+      <input
+        value={link}
+        onChange={(event) => {
+          setLink(event.currentTarget.value);
+          setInvalid(false);
+        }}
+        aria-label="邀请链接"
+        placeholder="粘贴房主发来的邀请链接"
+        autoComplete="off"
+        spellCheck={false}
+        disabled={busy}
+        aria-invalid={invalid || undefined}
+        aria-describedby={invalid ? errorId : undefined}
+      />
+      <div className="listening-room-entry-actions">
+        <ModalAction disabled={busy || !queueReady} onClick={onCreate}>
+          创建房间
+        </ModalAction>
+        <ModalAction type="submit" disabled={busy || !link.trim()}>
+          加入房间
+        </ModalAction>
+      </div>
+      {!queueReady && <p role="status">正在载入个人队列</p>}
+      {invalid && (
+        <p id={errorId} role="alert">
+          请输入本站有效的「一起听」邀请链接。
+        </p>
+      )}
+    </form>
+  );
+}
 
 export function ListeningRoomDialog({
   view,
@@ -35,7 +97,6 @@ export function ListeningRoomDialog({
   onLeave(): void;
   onRetry(): void;
 }) {
-  const title = useId();
   const [copyResult, setCopyResult] = useState<{ url: string; message: string }>();
   const inviteUrl =
     view.room && view.invite
@@ -58,11 +119,10 @@ export function ListeningRoomDialog({
       open={open}
       busy={view.busy}
       onClose={onClose}
-      aria-labelledby={title}
+      aria-label="一起听"
       className="user-create-dialog listening-room-dialog"
       data-listening-room-dialog
     >
-      <h2 id={title}>一起听</h2>
       {view.room && (
         <>
           <p role="status" data-listening-room-status={view.status}>
@@ -79,10 +139,12 @@ export function ListeningRoomDialog({
             ))}
           </ul>
           {view.isHost && inviteUrl && (
-            <label className="listening-room-invite">
-              邀请链接
-              <input readOnly value={inviteUrl} onFocus={(event) => event.currentTarget.select()} />
-            </label>
+            <input
+              aria-label="邀请链接"
+              readOnly
+              value={inviteUrl}
+              onFocus={(event) => event.currentTarget.select()}
+            />
           )}
           {copyResult?.url === inviteUrl && inviteUrl && <p role="status">{copyResult.message}</p>}
           {view.audioIssue && (
@@ -132,15 +194,11 @@ export function ListeningRoomDialog({
           )}
         </>
       ) : (
+        open &&
         !view.room && (
-          <div className="user-dialog-actions">
-            <ModalAction disabled={view.busy || !queueReady} onClick={onCreate}>
-              创建房间
-            </ModalAction>
-          </div>
+          <RoomEntry busy={view.busy} queueReady={queueReady} onCreate={onCreate} onJoin={onJoin} />
         )
       )}
-      {!view.room && !joining && !queueReady && <p role="status">正在载入个人队列</p>}
       {view.notice && <p role="status">{view.notice}</p>}
     </Modal>
   );

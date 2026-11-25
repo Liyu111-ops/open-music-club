@@ -17,3 +17,21 @@ export function readRoomInvite(fragment: string): RoomInviteLink | null {
 export function roomInviteFragment({ roomId, token }: RoomInviteLink) {
   return `#${new URLSearchParams({ room: roomId, token })}`;
 }
+
+export function readRoomInviteUrl(value: string, origin: string): RoomInviteLink | null {
+  try {
+    const url = new URL(value.trim(), origin);
+    if (
+      url.origin !== origin ||
+      url.pathname !== listeningRoomPath ||
+      url.username ||
+      url.password ||
+      url.search
+    ) {
+      return null;
+    }
+    return readRoomInvite(url.hash);
+  } catch {
+    return null;
+  }
+}
