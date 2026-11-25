@@ -1,7 +1,6 @@
 import {
   createElement,
   forwardRef,
-  useEffect,
   useLayoutEffect,
   useRef,
   type ButtonHTMLAttributes,
@@ -11,6 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import { glyphs, paths, type UiIconName } from '../ui/icons.ts';
+import { useModalMotion } from './useModalMotion.ts';
 
 // 与原图标共用唯一的静态几何定义；不插入 HTML，也不解析任何用户内容。
 const geometries = new Map<string, ReactNode>();
@@ -116,6 +116,7 @@ type ModalProps = Omit<DialogHTMLAttributes<HTMLDialogElement>, 'open' | 'onClos
   busy?: boolean;
   closeButton?: { label: string; marker?: `data-${string}` };
   onClose(): void;
+  onAfterClose?(): void;
   children: ReactNode;
 };
 
@@ -136,6 +137,7 @@ export function Modal({
   busy = false,
   closeButton,
   onClose,
+  onAfterClose,
   children,
   className = '',
   onCancel,
@@ -143,27 +145,18 @@ export function Modal({
   onPointerDown,
   ...props
 }: ModalProps) {
-  const ref = useRef<HTMLDialogElement>(null);
+  const { ref, present } = useModalMotion(open, onAfterClose);
+  const lastOpenChildren = useRef(children);
   const startedOutside = useRef(false);
-  const latest = useRef({ busy, onClose });
-  latest.current = { busy, onClose };
   const requestClose = () => {
-    if (!latest.current.busy) latest.current.onClose();
+    if (open && !busy) onClose();
   };
   useLayoutEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
     startedOutside.current = false;
-    if (open && !dialog.open) dialog.showModal();
-    else if (!open && dialog.open) dialog.close();
   }, [open]);
-  useEffect(() => {
-    const dialog = ref.current;
-    return () => {
-      if (dialog?.open) dialog.close();
-    };
-  }, []);
-  // 原登录/设置已经拥有180ms退场；这里不重复计时，以免top layer残留阻挡点击。
+  useLayoutEffect(() => {
+    lastOpenChildren.current = open ? children : present ? lastOpenChildren.current : null;
+  }, [children, open, present]);
   return (
     <dialog
       {...props}
@@ -186,7 +179,7 @@ export function Modal({
         if (close) requestClose();
       }}
     >
-      {children}
+      {!open && present ? lastOpenChildren.current : children}
       <IconButton
         {...(closeButton?.marker ? { [closeButton.marker]: true } : {})}
         data-modal-close

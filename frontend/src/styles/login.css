@@ -384,24 +384,12 @@ h2 {
   box-shadow: 0 20px 75px var(--color-shadow-02);
   overflow-y: auto;
 }
-.login-factor-dialog[open] {
-  animation: settings-enter 220ms ease-out both;
-}
-.login-factor-dialog.is-closing {
-  animation: settings-exit 180ms ease-in both;
-}
 .login-factor-dialog::backdrop {
   background: var(--backdrop);
 }
 .login-factor-dialog .authenticator-panel {
   margin: 0;
   border: 0;
-}
-@media (prefers-reduced-motion: reduce) {
-  .login-factor-dialog[open],
-  .login-factor-dialog.is-closing {
-    animation: none;
-  }
 }
 .two-factor-manager form,
 [data-login-factor] {

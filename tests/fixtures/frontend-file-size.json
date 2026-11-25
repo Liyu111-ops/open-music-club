@@ -1,8 +1,8 @@
 {
   "features/auth/AdminApplicationsPage.tsx": 450,
-  "features/auth/LoginPage.tsx": 487,
+  "features/auth/LoginPage.tsx": 464,
   "features/footprint/FootprintPage.tsx": 879,
   "features/music-library/LibraryView.tsx": 462,
   "features/queue/QueuePanel.tsx": 468,
-  "features/settings/SettingsDialog.tsx": 428
+  "features/settings/SettingsDialog.tsx": 411
 }

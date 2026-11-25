@@ -2,7 +2,15 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { submitAccessApplication } from '../../services/auth/applications.ts';
 import { Modal, ModalAction } from '../../shared/react/ui.tsx';
 
-export function AccessApplicationDialog({ onClose }: { onClose(): void }) {
+export function AccessApplicationDialog({
+  open,
+  onClose,
+  onAfterClose,
+}: {
+  open: boolean;
+  onClose(): void;
+  onAfterClose(): void;
+}) {
   const email = useRef<HTMLInputElement>(null);
   const request = useRef<AbortController | null>(null);
   const mounted = useRef(false);
@@ -54,8 +62,9 @@ export function AccessApplicationDialog({ onClose }: { onClose(): void }) {
 
   return (
     <Modal
-      open
+      open={open}
       onClose={onClose}
+      onAfterClose={onAfterClose}
       busy={busy}
       closeButton={{ label: '关闭账号申请', marker: 'data-application-close' }}
       className="login-factor-dialog login-application-dialog"

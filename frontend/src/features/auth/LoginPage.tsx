@@ -153,26 +153,22 @@ export function LoginPage({
 }) {
   const reduced = useReducedMotion();
   const [visible, setVisible] = useState(false);
-  const [forgotOpen, setForgotOpen] = useState(false);
-  const restoreForgotFocus = useRef(false);
+  const [forgot, setForgot] = useState<'open' | 'closing' | null>(null);
   const forgotTrigger = useRef<HTMLButtonElement>(null);
-  const [applicationOpen, setApplicationOpen] = useState(false);
+  const [application, setApplication] = useState<'open' | 'closing' | null>(null);
   const [busy, setBusy] = useState(false);
   const [factor, setFactor] = useState<'challenge' | 'enrollment' | null>(null);
   const [factorBusy, setFactorBusy] = useState(false);
-  const [closing, setClosing] = useState(false);
+  const [closingFactor, setClosingFactor] = useState<{ role?: Role } | null>(null);
   const [label, setLabel] = useState('验证身份');
   const [status, setStatus] = useState('勾选保持登录后，下次进入将自动确认身份');
   const password = useRef<HTMLInputElement>(null);
   const applicationTrigger = useRef<HTMLButtonElement>(null);
-  const restoreApplicationFocus = useRef(false);
   const mounted = useRef(false);
   const submitting = useRef(false);
   const factorBusyRef = useRef(false);
   const closingRef = useRef(false);
   const generation = useRef(0);
-  const closeTimer = useRef(0);
-  const focusPasswordAfterClose = useRef(false);
   const callbacks = useRef({ onAuthenticate, onVerified });
   callbacks.current = { onAuthenticate, onVerified };
   useEffect(() => {
@@ -180,27 +176,8 @@ export function LoginPage({
     return () => {
       mounted.current = false;
       generation.current++;
-      window.clearTimeout(closeTimer.current);
     };
   }, []);
-  useEffect(() => {
-    if (factor === null && focusPasswordAfterClose.current) {
-      focusPasswordAfterClose.current = false;
-      password.current?.focus();
-    }
-  }, [factor]);
-  useEffect(() => {
-    if (!forgotOpen && restoreForgotFocus.current) {
-      restoreForgotFocus.current = false;
-      forgotTrigger.current?.focus({ preventScroll: true });
-    }
-  }, [forgotOpen]);
-  useEffect(() => {
-    if (!applicationOpen && restoreApplicationFocus.current) {
-      restoreApplicationFocus.current = false;
-      applicationTrigger.current?.focus();
-    }
-  }, [applicationOpen]);
 
   const reportFactorBusy = (value: boolean) => {
     if (!mounted.current) return;
@@ -216,32 +193,27 @@ export function LoginPage({
     if (!mounted.current || !factor || closingRef.current || (factorBusyRef.current && !role))
       return;
     closingRef.current = true;
-    setClosing(true);
-    const id = generation.current;
-    closeTimer.current = window.setTimeout(
-      () => {
-        if (!mounted.current || id !== generation.current) return;
-        setFactor(null);
-        setClosing(false);
-        setFactorBusy(false);
-        factorBusyRef.current = false;
-        closingRef.current = false;
-        if (role) verified(role);
-        else {
-          submitting.current = false;
-          setBusy(false);
-          setLabel('验证身份');
-          setStatus('两步验证未完成，请重新输入密码登录');
-          // 等原生 dialog 真正关闭后再恢复焦点，避免背景仍处于 inert 状态。
-          focusPasswordAfterClose.current = true;
-        }
-      },
-      reduced ? 0 : 180,
-    );
+    setClosingFactor({ role });
+  };
+  const finishFactorClose = () => {
+    if (!mounted.current || !closingFactor) return;
+    setFactor(null);
+    setClosingFactor(null);
+    setFactorBusy(false);
+    factorBusyRef.current = false;
+    closingRef.current = false;
+    if (closingFactor.role) verified(closingFactor.role);
+    else {
+      submitting.current = false;
+      setBusy(false);
+      setLabel('验证身份');
+      setStatus('两步验证未完成，请重新输入密码登录');
+      password.current?.focus();
+    }
   };
   async function authenticate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting.current || factor || applicationOpen) return;
+    if (submitting.current || factor || application) return;
     const fields = new FormData(event.currentTarget);
     const email = String(fields.get('email') || '');
     const secret = String(fields.get('password') || '');
@@ -382,8 +354,8 @@ export function LoginPage({
                   className="text-action"
                   type="button"
                   data-forgot-password-open
-                  disabled={busy || factor !== null || applicationOpen}
-                  onClick={() => setForgotOpen(true)}
+                  disabled={busy || factor !== null || application !== null}
+                  onClick={() => setForgot('open')}
                 >
                   忘记密码
                 </button>
@@ -392,8 +364,8 @@ export function LoginPage({
                   className="text-action login-application-entry"
                   type="button"
                   data-application-open
-                  disabled={busy || factor !== null || forgotOpen}
-                  onClick={() => setApplicationOpen(true)}
+                  disabled={busy || factor !== null || forgot !== null}
+                  onClick={() => setApplication('open')}
                 >
                   申请账号
                   <Icon name="right" />
@@ -446,28 +418,33 @@ export function LoginPage({
           </div>
         </motion.section>
       </main>
-      {forgotOpen && (
+      {forgot && (
         <ForgotPasswordDialog
-          onClose={() => {
-            restoreForgotFocus.current = true;
-            setForgotOpen(false);
+          open={forgot === 'open'}
+          onClose={() => setForgot('closing')}
+          onAfterClose={() => {
+            setForgot(null);
+            forgotTrigger.current?.focus({ preventScroll: true });
           }}
         />
       )}
-      {applicationOpen && (
+      {application && (
         <AccessApplicationDialog
-          onClose={() => {
-            restoreApplicationFocus.current = true;
-            setApplicationOpen(false);
+          open={application === 'open'}
+          onClose={() => setApplication('closing')}
+          onAfterClose={() => {
+            setApplication(null);
+            applicationTrigger.current?.focus();
           }}
         />
       )}
       <Modal
-        open={factor !== null}
+        open={factor !== null && closingFactor === null}
         onClose={() => closeFactor()}
-        busy={factorBusy || closing}
+        onAfterClose={finishFactorClose}
+        busy={factorBusy}
         closeButton={{ label: '关闭两步验证', marker: 'data-login-factor-close' }}
-        className={`login-factor-dialog${factor === 'challenge' ? ' is-challenge' : ''}${closing ? ' is-closing' : ''}`}
+        className={`login-factor-dialog${factor === 'challenge' ? ' is-challenge' : ''}`}
         data-login-factor-dialog
         aria-labelledby={factor === 'enrollment' ? 'settings-section-title' : 'authenticator-title'}
       >

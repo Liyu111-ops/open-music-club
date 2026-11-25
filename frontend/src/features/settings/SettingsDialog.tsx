@@ -8,7 +8,6 @@ import {
   type ReactNode,
 } from 'react';
 import { Modal } from '../../shared/react/ui.tsx';
-import { useReducedMotion } from '../../shared/react/hooks.ts';
 import { getThemeState, setThemePreference, subscribeTheme } from '../../shared/theme.ts';
 import { NeteaseAccountPanel } from './NeteaseAccountPanel.tsx';
 import { PasswordForm } from '../auth/PasswordForm.tsx';
@@ -84,19 +83,15 @@ export const SettingsDialog = forwardRef<
   const [neteaseOpen, setNeteaseOpen] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
   const [factor, setFactor] = useState(false);
-  const [closing, setClosing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
   const [theme, setTheme] = useState(getThemeState);
-  const reduced = useReducedMotion();
   const openRef = useRef(false);
   const busyRef = useRef(false);
   const closingRef = useRef(false);
   const mounted = useRef(false);
-  const timer = useRef(0);
   const generation = useRef(0);
   const opener = useRef<HTMLElement | null>(null);
-  const restoreFocus = useRef(false);
   const callbacks = useRef({ logout, onOpen, onClose });
   callbacks.current = { logout, onOpen, onClose };
 
@@ -106,16 +101,9 @@ export const SettingsDialog = forwardRef<
     return () => {
       mounted.current = false;
       generation.current++;
-      window.clearTimeout(timer.current);
       unsubscribe();
     };
   }, []);
-  useEffect(() => {
-    if (!open && restoreFocus.current) {
-      restoreFocus.current = false;
-      opener.current?.focus();
-    }
-  }, [open]);
   const reportBusy = (value: boolean) => {
     if (!mounted.current) return;
     busyRef.current = value;
@@ -124,23 +112,17 @@ export const SettingsDialog = forwardRef<
   const close = () => {
     if (!openRef.current || closingRef.current || busyRef.current) return;
     closingRef.current = true;
-    setClosing(true);
-    const id = generation.current;
-    timer.current = window.setTimeout(
-      () => {
-        if (!mounted.current || id !== generation.current) return;
-        openRef.current = false;
-        closingRef.current = false;
-        setOpen(false);
-        setClosing(false);
-        setFactor(false);
-        setChangingPassword(false);
-        setNeteaseOpen(false);
-        callbacks.current.onClose();
-        restoreFocus.current = true;
-      },
-      reduced ? 0 : 180,
-    );
+    setOpen(false);
+  };
+  const finishClose = () => {
+    if (!mounted.current || !closingRef.current) return;
+    openRef.current = false;
+    closingRef.current = false;
+    setFactor(false);
+    setChangingPassword(false);
+    setNeteaseOpen(false);
+    callbacks.current.onClose();
+    opener.current?.focus();
   };
   useImperativeHandle(ref, () => ({
     get open() {
@@ -382,9 +364,10 @@ export const SettingsDialog = forwardRef<
     <Modal
       open={open}
       onClose={close}
-      busy={busy || closing}
+      onAfterClose={finishClose}
+      busy={busy}
       closeButton={{ label: '关闭设置', marker: 'data-settings-close' }}
-      className={`settings-dialog${closing ? ' is-closing' : ''}`}
+      className="settings-dialog"
       data-settings-dialog
       aria-labelledby="settings-title"
     >
@@ -400,7 +383,7 @@ export const SettingsDialog = forwardRef<
                 type="button"
                 data-settings-category={id}
                 aria-current={category === id ? 'page' : 'false'}
-                disabled={busy || closing}
+                disabled={busy}
                 onClick={() => {
                   setCategory(id);
                   setFactor(false);

@@ -16,13 +16,9 @@
 .settings-dialog[open] {
   display: flex;
   flex-direction: column;
-  animation: settings-enter 220ms ease-out both;
 }
 .settings-dialog::backdrop {
   background: var(--backdrop);
-}
-.settings-dialog.is-closing {
-  animation: settings-exit 180ms ease-in both;
 }
 .settings-header {
   display: flex;
@@ -198,32 +194,6 @@
 }
 [data-settings-status] {
   color: var(--amber);
-}
-@keyframes settings-enter {
-  from {
-    opacity: 0;
-    transform: translateY(10px) scale(0.99);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes settings-exit {
-  from {
-    opacity: 1;
-    transform: none;
-  }
-  to {
-    opacity: 0;
-    transform: translateY(8px) scale(0.99);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .settings-dialog[open],
-  .settings-dialog.is-closing {
-    animation: none;
-  }
 }
 @media (max-width: 650px) {
   .settings-dialog {
