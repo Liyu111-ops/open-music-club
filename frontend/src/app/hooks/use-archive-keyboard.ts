@@ -39,7 +39,11 @@ export function useArchiveKeyboard({
         return;
       }
       if (playerView.current?.expanded) {
-        if (event.key === 'Escape') {
+        // 房间在播放器上方时，Escape 交给原生弹窗关闭。
+        if (
+          event.key === 'Escape' &&
+          !document.querySelector('dialog[open][data-listening-room-dialog]')
+        ) {
           event.preventDefault();
           playerView.current.setExpanded(false, true);
         }

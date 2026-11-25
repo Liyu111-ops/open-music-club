@@ -43,10 +43,6 @@
   flex-wrap: wrap;
   gap: 8px 16px;
 }
-[data-expanded-listening-room] {
-  font-size: 0.78rem;
-  white-space: nowrap;
-}
 .listening-room-notice {
   position: fixed;
   z-index: 60;

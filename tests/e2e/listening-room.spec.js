@@ -68,6 +68,22 @@ async function mouseAtPlayer(page) {
 }
 
 const roomDialog = (page) => page.getByRole('dialog', { name: '一起听' });
+const moreOptions = (page) => page.getByRole('button', { name: '更多选项' });
+const roomOption = (page) => page.getByRole('button', { name: '一起听', exact: true });
+
+async function openExpandedPlayer(page) {
+  if ((await page.locator('[data-player-expanded]').getAttribute('aria-hidden')) === 'false')
+    return;
+  await mouseAtPlayer(page);
+  await page.locator('[data-player-open-compact]').click();
+}
+
+async function openRoomFromPlayer(page) {
+  await openExpandedPlayer(page);
+  await moreOptions(page).click();
+  await roomOption(page).click();
+}
+
 const audioState = (page) =>
   page.evaluate(() => {
     const audio = window.__roomAudio[0];
@@ -102,17 +118,64 @@ test('播放器弹窗同时提供创建和加入，粘贴本站邀请后在当�
     await login(guestContext.request, PASSWORD);
     const guest = await guestContext.newPage();
     await page.goto('/library');
-    await mouseAtPlayer(page);
-    await page.locator('[data-player-listening-room]').click();
+    await openRoomFromPlayer(page);
     await roomDialog(page).getByRole('button', { name: '创建房间' }).click();
     const hostInvite = roomDialog(page).getByRole('textbox', { name: '邀请链接' });
     await expect(hostInvite).toHaveValue(/\/listen-together#room=.+&token=.+/);
     const link = new URL(await hostInvite.inputValue());
 
     await guest.goto('/user');
-    await mouseAtPlayer(guest);
-    await guest.locator('[data-player-listening-room]').click();
+    const desktop = guest.viewportSize();
+    await openExpandedPlayer(guest);
+    const more = moreOptions(guest);
+    const menu = guest.locator('[data-expanded-more-menu]');
+    const option = roomOption(guest);
+    const progress = guest.locator('[data-expanded-progress]');
+    await expect(guest.locator('[data-global-player]').getByText('一起听')).toHaveCount(0);
+    await expect(menu).toBeHidden();
+    await more.click();
+    const desktopMenu = await menu.boundingBox();
+    const desktopTrigger = await more.boundingBox();
+    const desktopProgress = await progress.boundingBox();
+    expect(desktopMenu.x).toBeGreaterThan(desktopTrigger.x + desktopTrigger.width);
+    expect(desktopMenu.x).toBeGreaterThanOrEqual(desktopProgress.x + desktopProgress.width);
+    expect(desktopMenu.x + desktopMenu.width).toBeLessThanOrEqual(desktop.width);
+    expect(desktopMenu.y + desktopMenu.height / 2).toBeCloseTo(
+      desktopTrigger.y + desktopTrigger.height / 2,
+      0,
+    );
+    await more.click();
+
+    await guest.setViewportSize({ width: 390, height: 844 });
+    await more.click();
+    await expect(more).toHaveAttribute('aria-expanded', 'true');
+    const menuBox = await menu.boundingBox();
+    const triggerBox = await more.boundingBox();
+    const progressBox = await progress.boundingBox();
+    expect(menuBox.x).toBeGreaterThanOrEqual(0);
+    expect(menuBox.x + menuBox.width).toBeCloseTo(triggerBox.x + triggerBox.width, 0);
+    expect(menuBox.y).toBeGreaterThanOrEqual(0);
+    expect(menuBox.y + menuBox.height).toBeLessThan(triggerBox.y);
+    expect(menuBox.y + menuBox.height).toBeLessThan(progressBox.y);
+    await more.press('Tab');
+    await expect(option).toBeFocused();
+    await option.press('Escape');
+    await expect(menu).toBeHidden();
+    await expect(more).toBeFocused();
+    await more.click();
+    await guest.locator('.player-expanded-header strong').click();
+    await expect(menu).toBeHidden();
+    await more.click();
+    await more.press('Tab');
+    await option.press('Enter');
     const dialog = roomDialog(guest);
+    await expect(menu).toBeHidden();
+    await dialog.getByRole('button', { name: '关闭弹窗' }).press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(more).toBeFocused();
+    await guest.setViewportSize(desktop);
+    await openRoomFromPlayer(guest);
+
     const create = dialog.getByRole('button', { name: '创建房间' });
     const join = dialog.getByRole('button', { name: '加入房间' });
     const field = dialog.getByRole('textbox', { name: '邀请链接' });
@@ -130,7 +193,6 @@ test('播放器弹窗同时提供创建和加入，粘贴本站邀请后在当�
       '0px',
     );
 
-    const desktop = guest.viewportSize();
     for (const viewport of [desktop, { width: 390, height: 844 }, { width: 320, height: 640 }]) {
       await guest.setViewportSize(viewport);
       await expect
@@ -229,7 +291,7 @@ test('两位成员通过邀请交换 WebRTC 信令，刷新后用 SSE 跟播并�
     await page.locator('[data-player-queue-toggle]').click();
     await page.locator('[data-player-queue-panel] [data-queue-play]').first().click();
     await expect.poll(async () => (await audioState(page)).paused).toBe(false);
-    await page.locator('[data-player-listening-room]').click();
+    await openRoomFromPlayer(page);
     await roomDialog(page).getByRole('button', { name: '创建房间' }).click();
     const link = roomDialog(page).getByRole('textbox', { name: '邀请链接' });
     await expect(link).toHaveValue(/\/listen-together#room=.+&token=.+/);
@@ -264,6 +326,7 @@ test('两位成员通过邀请交换 WebRTC 信令，刷新后用 SSE 跟播并�
       .poll(async () => Math.abs((await audioState(page)).time - (await audioState(guest)).time))
       .toBeLessThan(1.2);
     await roomDialog(page).getByRole('button', { name: '关闭弹窗' }).click();
+    await page.locator('[data-player-close]').click();
     await mouseAtPlayer(page);
     await page.locator('[data-player-toggle]').click();
     await expect.poll(async () => (await audioState(guest)).paused).toBe(true);
@@ -271,14 +334,14 @@ test('两位成员通过邀请交换 WebRTC 信令，刷新后用 SSE 跟播并�
       Object.defineProperty(window, 'RTCPeerConnection', { value: undefined });
     });
     await guest.reload();
-    await mouseAtPlayer(guest);
-    await guest.locator('[data-player-listening-room]').click();
+    await openRoomFromPlayer(guest);
     await expect(roomDialog(guest).locator('[data-listening-room-status]')).toHaveAttribute(
       'data-listening-room-status',
       'fallback',
     );
     await expect.poll(async () => (await audioState(guest)).src).toContain('/api/local/music/');
     await roomDialog(guest).getByRole('button', { name: '关闭弹窗' }).click();
+    await guest.locator('[data-player-close]').click();
     await mouseAtPlayer(guest);
     await expect(guest.locator('[data-player-toggle]')).toBeDisabled();
     await mouseAtPlayer(page);
@@ -303,7 +366,7 @@ test('两位成员通过邀请交换 WebRTC 信令，刷新后用 SSE 跟播并�
     await page.locator('[data-player-queue-panel] [data-queue-clear]').click();
     const personal = (await (await context.request.get('/api/me/queue')).json()).tracks;
     expect(personal.map(({ source, sourceId }) => ({ source, sourceId }))).toEqual(originalQueue);
-    await page.locator('[data-player-listening-room]').click();
+    await openRoomFromPlayer(page);
     await roomDialog(page).getByRole('button', { name: '结束房间' }).click();
     await expect.poll(async () => (await audioState(guest)).paused).toBe(true);
     await expect(guest.getByRole('status').filter({ hasText: /^房间已结束$/ })).toBeVisible();

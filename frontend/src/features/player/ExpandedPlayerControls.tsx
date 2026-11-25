@@ -23,7 +23,6 @@ export function ExpandedPlayerControls(props: {
   onSeek(fraction: number): void;
   onVolume(value: number): void;
   onQueue(): void;
-  onOpenRoom?(): void;
 }) {
   return (
     <div className="expanded-player-controls" aria-label="完整播放器控制">
@@ -109,11 +108,6 @@ export function ExpandedPlayerControls(props: {
           <Icon name="queue" />
           <span>{props.queueCount}</span>
         </button>
-        {props.onOpenRoom && (
-          <button type="button" data-expanded-listening-room onClick={props.onOpenRoom}>
-            一起听
-          </button>
-        )}
       </div>
     </div>
   );

@@ -565,11 +565,15 @@ test('展开播放器封面环境取色、交叉淡入、缓存与收藏正常�
     }
     await route.fulfill({ json: { success: true, liked: ambientLiked } });
   });
-  await page.locator('[data-nav="search"]').click();
-  await page.getByRole('searchbox', { name: '搜索音乐' }).fill('ambient');
-  await page.getByRole('searchbox', { name: '搜索音乐' }).press('Enter');
   const play = async (id) => {
-    await page.getByRole('button', { name: `播放 ambient ${id}`, exact: true }).click();
+    const result = page.getByRole('button', { name: `播放 ambient ${id}`, exact: true });
+    if (!(await result.isVisible())) {
+      const search = page.getByRole('searchbox', { name: '搜索音乐' });
+      if (!(await search.isVisible())) await page.locator('[data-nav="search"]').click();
+      await search.fill('ambient');
+      await search.press('Enter');
+    }
+    await result.click();
     await expect(page.locator('[data-expanded-title]')).toHaveText(`ambient ${id}`);
   };
   await play(101);
@@ -622,7 +626,16 @@ test('展开播放器封面环境取色、交叉淡入、缓存与收藏正常�
   await expect(page.locator('[data-expanded-like]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-player-like]')).toHaveAttribute('aria-pressed', 'true');
   expect(likes).toEqual(['PUT']);
-  await expect(page.locator('[data-expanded-more]')).toBeDisabled();
+  await page.getByRole('button', { name: '更多选项' }).click();
+  await expect(page.locator('[data-expanded-more-menu]')).toHaveCSS(
+    'backdrop-filter',
+    'blur(16px)',
+  );
+  await expect(page.getByRole('button', { name: '一起听', exact: true })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('ambient-player-more-menu.png') });
+  expect(likes).toEqual(['PUT']);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-expanded-more-menu]')).toBeHidden();
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await expect(background.locator('[data-front="true"] .ambient-album-blob').first()).toHaveCSS(
     'animation-play-state',

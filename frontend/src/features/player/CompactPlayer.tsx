@@ -70,7 +70,6 @@ export function CompactPlayer({
     seekToPointer,
     changeVolume,
     onPlayerQueueToggle,
-    onOpenRoom,
   } = actions;
   const { footerRef, compactOpenButtonRef, queueToggleRef, openButtonRef } = refs;
   return (
@@ -175,22 +174,6 @@ export function CompactPlayer({
         <span data-queue-count>{queueCount}</span>
       </button>
       <div className="player-tail">
-        {onOpenRoom ? (
-          <button
-            type="button"
-            className="player-open"
-            data-player-listening-room
-            onClick={onOpenRoom}
-          >
-            一起听
-          </button>
-        ) : (
-          <p>
-            GOOD MUSIC
-            <br />
-            FOR A BRIGHTER TOMORROW.
-          </p>
-        )}
         <button
           ref={openButtonRef}
           type="button"

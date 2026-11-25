@@ -92,7 +92,7 @@ async function setupPlayer(harness, tracks = []) {
 
 async function renderPlayer(
   harness,
-  { player, queue, personalLibrary, defaultTrack, strict = false },
+  { player, queue, personalLibrary, defaultTrack, onOpenRoom, strict = false },
 ) {
   const { PlayerView } = await load('features/player/PlayerView.tsx');
   const view = harness.React.createRef();
@@ -113,6 +113,7 @@ async function renderPlayer(
     },
     defaultTrack: defaultTrack || song(99),
     onExpandedChanged: (open) => expanded.push(open),
+    onOpenRoom,
     collectionChanged: () => collection.push(1),
     root,
   });
@@ -645,11 +646,12 @@ describe('底部播放器与歌词画面（真实 React 组件）', () => {
   });
 });
 
-it('展开页爱心复用真实收藏并同步底栏，静态更多不请求，也不创建第二个Audio', async () => {
+it('展开页爱心同步底栏，更多菜单打开房间且不改变收藏或音频', async () => {
   await withPlayerHarness(async (h) => {
     const track = song(21);
     const { player, queue, audio, created } = await setupPlayer(h, [track]);
     const writes = [];
+    let roomOpens = 0;
     let liked = false;
     const personalLibrary = stubPersonalLibrary({
       isLiked: async () => liked,
@@ -659,7 +661,13 @@ it('展开页爱心复用真实收藏并同步底栏，静态更多不请求，�
       },
     });
     await player.play(track);
-    await renderPlayer(h, { player, queue, personalLibrary, defaultTrack: track });
+    await renderPlayer(h, {
+      player,
+      queue,
+      personalLibrary,
+      defaultTrack: track,
+      onOpenRoom: () => roomOpens++,
+    });
     try {
       await h.click('[data-player-open]');
       assert.equal(h.require('[data-album-ambient]').getAttribute('data-visible'), 'true');
@@ -671,8 +679,18 @@ it('展开页爱心复用真实收藏并同步底栏，静态更多不请求，�
       );
       assert.deepEqual(writes, [['local:21', true]]);
       assert.equal(h.require('[data-player-like]').getAttribute('aria-pressed'), 'true');
-      assert.equal(h.require('[data-expanded-more]').disabled, true);
-      await h.React.act(async () => h.require('[data-expanded-more]').click());
+      const more = h.require('[data-expanded-more]');
+      const options = h.require('[data-expanded-more-menu]');
+      assert.equal(more.disabled, false);
+      assert.equal(options.hidden, true);
+      await h.click('[data-expanded-more]');
+      assert.equal(more.getAttribute('aria-expanded'), 'true');
+      assert.equal(options.hidden, false);
+      assert.equal(roomOpens, 0);
+      await h.click('[data-expanded-listening-room]');
+      assert.equal(roomOpens, 1);
+      assert.equal(options.hidden, true);
+      assert.equal(h.document.activeElement, more);
       assert.equal(writes.length, 1);
       assert.equal(created(), 1);
       assert.equal(audio.src, source);
