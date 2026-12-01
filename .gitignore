@@ -45,3 +45,7 @@ storage/temp/*
 artifacts/
 playwright-report/
 test-results/
+
+# 邮局附件
+storage/post-attachments/*
+!storage/post-attachments/.gitkeep

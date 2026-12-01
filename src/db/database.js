@@ -7,6 +7,7 @@ const { initializeApplicationNotificationSchema } = require('./applicationNotifi
 const { initializeAccessLifecycleSchema } = require('./accessLifecycle');
 const { initializeAvatarStudioSchema } = require('./avatarStudio');
 const { initializeFriendsSchema } = require('./friends');
+const { initializePostOfficeSchema } = require('./postOfficeSchema');
 
 function createDatabase(databasePath) {
   if (!databasePath) {
@@ -217,6 +218,7 @@ function initializeSchema(database) {
   initializeAccessLifecycleSchema(database);
   initializeAvatarStudioSchema(database);
   initializeFriendsSchema(database);
+  initializePostOfficeSchema(database);
 }
 
 module.exports = {

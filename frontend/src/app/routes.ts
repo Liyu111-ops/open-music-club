@@ -5,6 +5,7 @@ export const workspacePaths = {
   userUploads: '/user/uploads',
   userUpload: '/user/uploads/new',
   footprint: '/footprint',
+  post: '/post',
 } as const;
 export type WorkspaceRoute = keyof typeof workspacePaths;
 export type WorkspacePage = Exclude<WorkspaceRoute, 'userUploads' | 'userUpload'>;
