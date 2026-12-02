@@ -1,11 +1,12 @@
 // 只在浏览器测试的模块拦截中使用，不进入生产构建。
-function graphicsProfile(url) {
+function graphicsProfile(url, { nativeQuality = false } = {}) {
   return `
     import { ArchiveScene as Original } from ${JSON.stringify(url)};
     export class ArchiveScene extends Original {
       pendingFrame = true;
-      constructor(...args) { super(...args); this.acceptanceContainer = args[0]; if(window.__archiveEntryProbe) { window.__archiveEntryProbe.scene = this; window.__archiveEntryProbe.created++; } this.setQuality({ scale:50,pixelRatio:1,antialias:'off',shadows:0,aoSamples:0,aoResolution:.5,depthOfField:0,transmission:.25,anisotropy:1 }); }
-      async load(...args) { await super.load(...args); this.setSuperPerformance(true); }
+      constructor(...args) { super(...args); this.acceptanceContainer = args[0]; if(window.__archiveEntryProbe) { window.__archiveEntryProbe.scene = this; window.__archiveEntryProbe.created++; } ${nativeQuality ? '' : "this.setQuality({ scale:50,pixelRatio:1,antialias:'off',shadows:0,aoSamples:0,aoResolution:.5,depthOfField:0,transmission:.25,anisotropy:1 });"} }
+      async load(...args) { await super.load(...args); ${nativeQuality ? '' : 'this.setSuperPerformance(true);'} }
+      setQuality(...args) { super.setQuality(...args); this.pendingFrame = true; }
       setHover(...args) { super.setHover(...args); this.pendingFrame = true; }
       setReduced(...args) { super.setReduced(...args); this.pendingFrame = true; }
       setOpeningProgress(...args) { super.setOpeningProgress(...args); this.pendingFrame = true; }

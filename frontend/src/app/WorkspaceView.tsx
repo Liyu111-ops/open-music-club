@@ -74,8 +74,7 @@ export function WorkspaceView({
   const { page, route, visited, show, songQuery, setSongQuery } = navigation;
   const [searchAlbum, setSearchAlbum] = useState<SearchAlbumSelection>();
   const closeSearch = () => setSongQuery(null);
-  const { scene, entryPhase, pageEntryPhase, entering, playbackMotion, changePlaybackMotion } =
-    archiveScene;
+  const { scene, entryPhase, pageEntryPhase, entering } = archiveScene;
   const { albums, refresh } = usePersonalAlbums(client, page === 'archive', recentPlaybackRevision);
   const collectionChanged = useCallback(() => {
     refresh();
@@ -257,8 +256,10 @@ export function WorkspaceView({
       )}
       <SettingsDialog
         role={role}
-        playbackMotion={playbackMotion}
-        onPlaybackMotionChange={changePlaybackMotion}
+        playbackMotion={archiveScene.playbackMotion}
+        onPlaybackMotionChange={archiveScene.changePlaybackMotion}
+        lowArchiveQuality={archiveScene.lowArchiveQuality}
+        onLowArchiveQualityChange={archiveScene.changeLowArchiveQuality}
         ref={settings}
         logout={onLogout}
         onOpen={() => onSettingsOpenChanged(true)}

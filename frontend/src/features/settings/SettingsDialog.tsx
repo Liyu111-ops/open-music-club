@@ -1,15 +1,8 @@
-import SquishSwitch from '../../shared/react/react-bits/SquishSwitch';
-import {
-  forwardRef,
-  useEffect,
-  useImperativeHandle,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Modal } from '../../shared/react/ui.tsx';
 import { getThemeState, setThemePreference, subscribeTheme } from '../../shared/theme.ts';
 import { NeteaseAccountPanel } from './NeteaseAccountPanel.tsx';
+import { PreviewToggle, SettingsRow, SettingsSwitch } from './SettingsControls.tsx';
 import { PasswordForm } from '../auth/PasswordForm.tsx';
 import { TwoFactorPanel } from '../auth/TwoFactorPanel.tsx';
 
@@ -27,41 +20,8 @@ export interface SettingsDialogHandle {
   close(): void;
 }
 
-function SettingsRow({
-  name,
-  description,
-  children,
-}: {
-  name: string;
-  description: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="settings-row">
-      <div>
-        <b>{name}</b>
-        <p>{description}</p>
-      </div>
-      <div className="settings-control">{children}</div>
-    </div>
-  );
-}
 function Pending() {
   return <span className="settings-pending">未接入</span>;
-}
-function PreviewToggle({ label }: { label: string }) {
-  return (
-    <button
-      type="button"
-      className="settings-switch"
-      role="switch"
-      aria-label={label}
-      aria-checked={false}
-      disabled
-    >
-      <span />
-    </button>
-  );
 }
 
 export const SettingsDialog = forwardRef<
@@ -70,12 +30,23 @@ export const SettingsDialog = forwardRef<
     role?: 'admin' | 'user';
     playbackMotion?: boolean;
     onPlaybackMotionChange?: (enabled: boolean) => void;
+    lowArchiveQuality?: boolean;
+    onLowArchiveQualityChange?: (enabled: boolean) => void;
     logout?: () => Promise<void>;
     onOpen: () => void;
     onClose: () => void;
   }
 >(function SettingsDialog(
-  { role = 'user', logout, onOpen, onClose, playbackMotion = true, onPlaybackMotionChange },
+  {
+    role = 'user',
+    logout,
+    onOpen,
+    onClose,
+    playbackMotion = true,
+    onPlaybackMotionChange,
+    lowArchiveQuality = false,
+    onLowArchiveQualityChange,
+  },
   ref,
 ) {
   const [open, setOpen] = useState(false);
@@ -214,25 +185,21 @@ export const SettingsDialog = forwardRef<
               <option>大</option>
             </select>
           </SettingsRow>
-          <SettingsRow name="三维档案墙画质" description="画质与设备性能之间的选择">
-            <select aria-label="三维档案墙画质" disabled>
-              <option>原始</option>
-              <option>流畅</option>
-              <option>高清</option>
-            </select>
+          <SettingsRow
+            name="降低三维档案墙画质"
+            description="关闭时使用原始画质，开启后使用流畅画质"
+          >
+            <SettingsSwitch
+              label="降低三维档案墙画质"
+              checked={lowArchiveQuality}
+              onChange={onLowArchiveQualityChange}
+            />
           </SettingsRow>
           <SettingsRow name="播放动效" description="专辑档案随音乐起伏；关闭可减少性能开销">
-            <SquishSwitch
+            <SettingsSwitch
+              label="播放动效"
               checked={playbackMotion}
               onChange={onPlaybackMotionChange}
-              ariaLabel="播放动效"
-              width={64}
-              height={32}
-              radius={16}
-              trackColor="var(--hairline)"
-              trackOnColor="var(--amber)"
-              thumbColor="var(--paper)"
-              thumbOnColor="var(--paper)"
             />
           </SettingsRow>
         </>
@@ -335,7 +302,7 @@ export const SettingsDialog = forwardRef<
         {heading('数据与关于')}
         <SettingsRow
           name="恢复默认设置"
-          description="主题与播放动效偏好保存在当前浏览器；其他设置暂未接入"
+          description="主题、三维档案墙画质与播放动效偏好保存在当前浏览器"
         >
           <button type="button" disabled>
             恢复默认

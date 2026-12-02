@@ -29,7 +29,11 @@ export class ArchiveSceneRuntime {
   readonly visibility = new ArchiveVisibility();
   readonly assets = new ArchiveSceneAssets({
     scene: this.scene,
-    renderer: () => this.rendering.renderer,
+    textureAnisotropy: () =>
+      Math.min(
+        this.rendering.currentQuality.anisotropy,
+        this.rendering.renderer.capabilities.getMaxAnisotropy(),
+      ),
     isDisposed: () => this.state.lifecycle.disposed,
     isLoaded: () => this.state.lifecycle.loaded,
     markLoaded: () => {

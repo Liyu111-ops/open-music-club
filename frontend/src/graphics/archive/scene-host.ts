@@ -1,12 +1,14 @@
 import type { MusicBands } from '../../rhine/archive-play-motion';
 import type { ArchiveCell, ArchiveNavigation } from '../../rhine/archive-loop.ts';
 import type { ArchiveLayout } from '../../rhine/data.ts';
+import { qualityPresets, type RenderQuality } from '../../rhine/render-quality.ts';
 import { getThemeState, subscribeTheme } from '../../shared/theme.ts';
 export type ArchiveEntryPhase = 'loading' | 'entering' | 'settling' | 'ready' | 'failed';
 export interface ArchiveSceneController {
   setAudioBands?(bands?: MusicBands): void;
   load(): Promise<void>;
   setReduced(reduced: boolean): void;
+  setQuality?(quality: RenderQuality): void;
   setTheme?(dark: boolean, immediate?: boolean): void;
   setMode(mode: 'hidden' | 'archive' | 'detail'): void;
   select(index: number, navigation?: ArchiveNavigation): void;
@@ -32,6 +34,7 @@ export function mountArchiveScene(
   container: HTMLElement,
   options: {
     audioEnabled?: boolean;
+    lowQuality?: boolean;
     readAudioBands?(now: number): MusicBands;
     resetAudioBands?(): void;
     entry?: boolean;
@@ -48,6 +51,7 @@ export function mountArchiveScene(
   let frame = 0,
     visible = true,
     disposed = false,
+    loaded = false,
     ready = false;
   let scene: ArchiveSceneController | null = null;
   let catalog: Parameters<NonNullable<ArchiveSceneController['setCatalog']>> | undefined;
@@ -55,6 +59,7 @@ export function mountArchiveScene(
     elapsed = 0,
     lastFrame: number | null = null;
   let audioEnabled = options.audioEnabled ?? true;
+  let lowQuality = options.lowQuality ?? false;
   let reduced = options.reduced,
     skipped = false;
   const changePhase = (next: ArchiveEntryPhase) => {
@@ -123,12 +128,14 @@ export function mountArchiveScene(
     if (document.hidden) stop();
     else wake();
   };
-  // 只更新原有材质和环境，不重建模型、渲染器或播放会话。
-  const applyTheme = () => {
-    scene?.setTheme?.(getThemeState().resolved === 'dark', true);
-    // 弹窗后方的画布也要即时换色；只补画一次，不恢复隐藏页的动画循环。
+  const redraw = () => {
+    // 设置打开时补绘背后的画布，保持动画循环暂停。
     if (ready && !visible && !document.hidden) draw(performance.now());
     wake();
+  };
+  const applyTheme = () => {
+    scene?.setTheme?.(getThemeState().resolved === 'dark', true);
+    redraw();
   };
   const unsubscribeTheme = subscribeTheme(applyTheme);
   window.addEventListener('resize', resize);
@@ -151,6 +158,8 @@ export function mountArchiveScene(
       if (catalog) next.setCatalog?.(...catalog);
       await next.load();
       if (disposed) return;
+      loaded = true;
+      if (lowQuality) next.setQuality?.(qualityPresets.performance);
       next.select(catalog?.[2] ?? options.initialRecord);
       next.resize();
       if (options.entry && !reduced) await next.prepareEntry?.();
@@ -199,6 +208,13 @@ export function mountArchiveScene(
       options.resetAudioBands?.();
       if (!enabled) scene?.setAudioBands?.(undefined);
       wake();
+    },
+    setLowQuality(enabled: boolean) {
+      if (disposed || lowQuality === enabled) return;
+      lowQuality = enabled;
+      if (!loaded || !scene) return;
+      scene.setQuality?.(enabled ? qualityPresets.performance : qualityPresets.original);
+      redraw();
     },
     get ready() {
       return ready && phase === 'ready';

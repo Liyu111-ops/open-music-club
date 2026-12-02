@@ -140,6 +140,7 @@ async function withEntryHost(run, setup = {}) {
     load: setup.load ?? (async () => {}),
     dispose() {},
     setReduced() {},
+    setQuality: setup.setQuality,
     setTheme() {},
     setMode: (mode) => modes.push(mode),
     finishOpening: (immediate) => finishes.push(immediate),
@@ -152,6 +153,7 @@ async function withEntryHost(run, setup = {}) {
   const container = {};
   const host = mountArchiveScene(container, {
     entry: true,
+    lowQuality: setup.lowQuality,
     reduced: false,
     initialRecord: 16,
     covers: [],
@@ -179,6 +181,7 @@ async function withEntryHost(run, setup = {}) {
       finishes,
       listeners,
       container,
+      pendingFrames: () => frames.size,
       selected: () => selected,
     });
   } finally {
@@ -225,6 +228,49 @@ it('入场只播放阵列镜头，后台暂停时间轴，结束后恢复交互�
     h.frame(200000);
     assert.equal(h.samples.at(-1).cinematic, undefined);
   });
+});
+
+it('低画质偏好在首次预热前应用，切回原始画质和弹窗补绘复用同一场景', async () => {
+  const { qualityPresets } = await import('../frontend/src/rhine/render-quality.ts');
+  const qualities = [];
+  let finishLoad, finishWarmup;
+  await withEntryHost(
+    async (h) => {
+      h.scene.prepareEntry = () =>
+        new Promise((resolve) => {
+          finishWarmup = resolve;
+        });
+      await tick();
+      assert.deepEqual(qualities, []);
+      finishLoad();
+      await tick();
+      assert.deepEqual(qualities, [qualityPresets.performance]);
+      h.host.setLowQuality(false);
+      assert.deepEqual(qualities, [qualityPresets.performance, qualityPresets.original]);
+      assert.equal(h.pendingFrames(), 0);
+      finishWarmup();
+      await tick();
+      h.host.setReduced(true);
+      h.host.setVisible(false);
+      h.host.setLowQuality(true);
+      h.host.setLowQuality(true);
+      assert.deepEqual(qualities, [
+        qualityPresets.performance,
+        qualityPresets.original,
+        qualityPresets.performance,
+      ]);
+      assert.equal(h.samples.length, 1);
+      assert.equal(h.pendingFrames(), 0);
+    },
+    {
+      load: () =>
+        new Promise((resolve) => {
+          finishLoad = resolve;
+        }),
+      lowQuality: true,
+      setQuality: (quality) => qualities.push(quality),
+    },
+  );
 });
 
 it('加载中或运行时启用减少动态效果，以及加载失败均安全结束入场', async () => {

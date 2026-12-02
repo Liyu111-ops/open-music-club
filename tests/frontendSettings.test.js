@@ -180,3 +180,52 @@ it('播放动效使用受控 Squish Switch，默认开启，浏览器偏好可�
     assert.doesNotThrow(() => savePlaybackMotion(false));
   });
 });
+
+it('降低三维档案墙画质默认关闭，复用播放动效的开关样式并独立保存偏好', async () => {
+  await withReactHarness(async (h) => {
+    const { SettingsDialog } = await import('../frontend/src/features/settings/SettingsDialog.tsx');
+    const { readLowArchiveQuality, saveLowArchiveQuality } =
+      await import('../frontend/src/features/settings/archive-quality.ts');
+    const ref = h.React.createRef();
+    const storage = h.window.localStorage;
+    storage.setItem('omc:archive-low-quality', 'invalid');
+    assert.equal(readLowArchiveQuality(), false);
+    function Settings() {
+      const [enabled, setEnabled] = h.React.useState(readLowArchiveQuality);
+      return h.React.createElement(SettingsDialog, {
+        ref,
+        onOpen() {},
+        onClose() {},
+        lowArchiveQuality: enabled,
+        onLowArchiveQualityChange(value) {
+          saveLowArchiveQuality(value);
+          setEnabled(value);
+        },
+      });
+    }
+    await h.render(h.React.createElement(Settings));
+    await h.React.act(async () => ref.current.show());
+    const label = '[aria-label="降低三维档案墙画质"]';
+    const motion = h.require('[aria-label="播放动效"]');
+    const quality = h.require(label);
+    assert.equal(quality.getAttribute('role'), 'switch');
+    assert.equal(quality.className, motion.className);
+    assert.equal(quality.style.cssText, motion.style.cssText);
+    assert.equal(quality.getAttribute('aria-checked'), 'false');
+    await h.click(label);
+    assert.equal(quality.getAttribute('aria-checked'), 'true');
+    assert.equal(motion.getAttribute('aria-checked'), 'true');
+    assert.equal(readLowArchiveQuality(), true);
+    await h.click(label);
+    assert.equal(readLowArchiveQuality(), false);
+    Object.defineProperty(h.window, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new Error('blocked');
+      },
+    });
+    await h.click(label);
+    assert.equal(quality.getAttribute('aria-checked'), 'true');
+    assert.equal(readLowArchiveQuality(), false);
+  });
+});
