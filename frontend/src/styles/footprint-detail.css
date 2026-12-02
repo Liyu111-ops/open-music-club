@@ -118,10 +118,6 @@
   line-height: 1.65;
   resize: vertical;
 }
-.footprint-page .fp-detail .fp-comment-form textarea:focus-visible {
-  outline: 2px solid var(--amber);
-  outline-offset: 1px;
-}
 .footprint-page .fp-detail .fp-comment-actions {
   display: flex;
   justify-content: flex-end;

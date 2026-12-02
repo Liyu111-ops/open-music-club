@@ -1497,7 +1497,7 @@
 
 .avatar-studio-original .field input:focus {
   border-color: var(--as-accent-dark);
-  box-shadow: 0 0 0 3px var(--as-accent-bg);
+  background-color: var(--as-accent-bg);
 }
 
 .avatar-studio-original .modal-actions {
@@ -1706,8 +1706,8 @@
   cursor: default;
 }
 .avatar-studio-original button:focus-visible {
-  outline: 2px solid var(--as-accent-dark);
-  outline-offset: 4px;
+  --button-hover-color: var(--as-accent-dark);
+  background-color: var(--as-accent-bg);
 }
 .avatar-studio-original [hidden] {
   display: none !important;

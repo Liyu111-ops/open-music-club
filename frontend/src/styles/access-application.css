@@ -43,10 +43,8 @@
     box-shadow 0.22s ease;
 }
 .login-application-dialog textarea:focus-visible {
-  outline: none;
-  border-color: var(--amber);
-  background: var(--color-highlight-02);
-  box-shadow: inset 3px 0 0 var(--amber);
+  border-color: var(--keyboard-focus-color);
+  background-color: var(--keyboard-focus-fill);
 }
 .login-application-dialog textarea::placeholder {
   color: var(--color-text-13);

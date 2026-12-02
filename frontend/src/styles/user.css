@@ -127,9 +127,11 @@
   opacity: 0;
   transition: opacity 220ms ease;
 }
-.user-avatar:hover b,
-.user-avatar:focus-visible b {
+.user-avatar:hover b {
   opacity: 1;
+}
+.user-avatar:focus-visible {
+  border-color: var(--keyboard-focus-color);
 }
 .user-avatar span {
   font-size: 1.55rem;
@@ -182,9 +184,10 @@
     padding-left 220ms ease,
     background 220ms ease;
 }
-.user-section-nav button:hover,
-.user-section-nav button:focus-visible {
+.user-section-nav button:hover {
   padding-left: 10px;
+}
+.user-section-nav button:is(:hover, :focus-visible) {
   background: var(--color-highlight-10);
 }
 .user-section-nav button[aria-current='page'] {
@@ -329,9 +332,9 @@
   top: 5%;
   left: 55%;
 }
-.user-draggable-card:focus-within {
-  outline: 2px solid var(--color-accent-21);
-  outline-offset: -2px;
+.user-draggable-card:has(.user-playlist-card:focus-visible) {
+  border-color: var(--keyboard-focus-color);
+  background-color: var(--keyboard-focus-fill);
 }
 .user-draggable-glare {
   position: absolute;
@@ -355,9 +358,6 @@
   padding: 0;
   text-align: left;
   touch-action: none;
-}
-.user-playlist-card:focus-visible {
-  outline: 0;
 }
 .user-playlist-art {
   position: relative;
@@ -621,7 +621,6 @@
   padding: 0 11px;
   border: 1px solid var(--color-border-50);
   background: var(--color-surface-40);
-  outline-color: var(--color-accent-09);
 }
 .user-dialog-actions {
   display: flex;
@@ -692,8 +691,7 @@
   font-weight: 650;
 }
 .user-rename-form input:focus-visible {
-  outline: 2px solid var(--color-accent-09);
-  outline-offset: 3px;
+  background-color: var(--keyboard-focus-fill);
 }
 .user-real-list-header .user-list-detail-actions {
   margin: 0;
@@ -763,9 +761,6 @@
 .user-track-actions .user-play-button,
 .user-list-detail-actions .user-play-button {
   font-size: 1rem;
-}
-.user-track-actions .user-icon-button:focus-visible {
-  outline-offset: -2px;
 }
 .user-icon-button svg {
   width: 18px;

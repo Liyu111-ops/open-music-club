@@ -88,14 +88,17 @@
 .archive-nav button[data-nav='user'] {
   cursor: pointer;
 }
-.archive-nav button[aria-current='page']::after {
+.archive-nav button[aria-current='page']::after,
+.archive-nav button:focus-visible::after {
   position: absolute;
   right: 12px;
   bottom: 0;
   left: 12px;
-  height: 2px;
-  background: var(--color-accent-02);
+  border-bottom: 2px solid var(--color-accent-02);
   content: '';
+}
+.archive-nav button:focus-visible::after {
+  border-bottom-color: currentColor;
 }
 .archive-nav svg {
   width: 18px;
@@ -126,6 +129,7 @@ span.ui-icon {
 button[aria-pressed='true'] .ui-icon[data-ui-icon='heart'] {
   fill: currentColor;
 }
+.archive-nav button:focus-visible:not(:disabled):not([aria-disabled='true']) .ui-icon,
 button:hover:not(:disabled):not([aria-disabled='true']) .ui-icon {
   animation: ui-icon-bob 420ms ease-in-out;
 }
@@ -147,6 +151,7 @@ button:hover:not(:disabled):not([aria-disabled='true']) .ui-icon[data-ui-icon='c
 }
 @media (prefers-reduced-motion: reduce) {
   .ui-icon,
+  .archive-nav button:focus-visible:not(:disabled):not([aria-disabled='true']) .ui-icon,
   button:hover:not(:disabled):not([aria-disabled='true']) .ui-icon,
   button:hover:not(:disabled):not([aria-disabled='true']) .ui-icon[data-ui-icon='close'] {
     transition: none;
@@ -173,9 +178,8 @@ button:hover:not(:disabled):not([aria-disabled='true']) .ui-icon[data-ui-icon='c
   z-index: 2;
   overflow: hidden;
 }
-.album-wave-stage:focus-visible {
-  outline: 2px solid var(--color-accent-09);
-  outline-offset: -4px;
+.album-archive:has(> .album-wave-stage:focus-visible) [data-album-counter] {
+  color: var(--keyboard-focus-color);
 }
 .album-archive :focus-visible {
   scroll-margin: 4px;
@@ -337,4 +341,7 @@ button:hover:not(:disabled):not([aria-disabled='true']) .ui-icon[data-ui-icon='c
 }
 .archive-position-ticks button[aria-current='true'] {
   background: var(--color-accent-05);
+}
+.archive-position-ticks button:focus-visible {
+  background-color: var(--keyboard-focus-color);
 }

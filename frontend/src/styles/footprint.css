@@ -124,10 +124,6 @@
   opacity: 0.5;
   cursor: default;
 }
-.footprint-page button:focus-visible {
-  outline: 2px solid var(--amber);
-  outline-offset: 3px;
-}
 .footprint-page .fp-more,
 .footprint-page .fp-ghost,
 .footprint-page .fp-danger,
@@ -196,8 +192,8 @@
 }
 .footprint-page textarea:focus-visible,
 .footprint-page .fp-field input:focus-visible {
-  outline: 2px solid var(--amber);
-  outline-offset: 1px;
+  border-color: var(--keyboard-focus-color);
+  background-color: var(--keyboard-focus-fill);
 }
 .footprint-page [data-fp-generate] {
   border-color: var(--amber);
@@ -346,8 +342,7 @@
   border-color: var(--amber);
 }
 .footprint-page .fp-card-chip button:focus-visible {
-  outline: 2px solid var(--amber);
-  outline-offset: 3px;
+  background-color: var(--keyboard-focus-fill);
 }
 .footprint-page .fp-card-mini {
   display: grid;

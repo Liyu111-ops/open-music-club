@@ -69,10 +69,6 @@
   letter-spacing: 2px;
   cursor: pointer;
 }
-.entry-gate > button:focus-visible {
-  outline: 2px solid var(--color-border-04);
-  outline-offset: 5px;
-}
 .entry-gate > small {
   margin-top: 14px;
   color: var(--color-text-09);
@@ -309,6 +305,5 @@
   cursor: pointer;
 }
 .sequence-enter:focus-visible {
-  outline: 2px solid var(--amber);
-  outline-offset: 6px;
+  opacity: 1;
 }

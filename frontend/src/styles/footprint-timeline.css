@@ -138,10 +138,6 @@
   line-height: 1.65;
   resize: vertical;
 }
-.footprint-page .fp-timeline .fp-note-form textarea:focus-visible {
-  outline: 2px solid var(--amber);
-  outline-offset: 1px;
-}
 .footprint-page .fp-timeline .fp-note-actions {
   display: flex;
   justify-content: flex-end;

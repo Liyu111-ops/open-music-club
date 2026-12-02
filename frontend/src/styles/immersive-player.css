@@ -264,10 +264,11 @@
   opacity: 0.3;
   cursor: default;
 }
-.player-expanded button:focus-visible,
-.expanded-player-controls input:focus-visible {
-  outline: 2px solid var(--player-ambient-accent);
-  outline-offset: 4px;
+.player-expanded button:focus-visible {
+  --button-hover-color: var(--player-ambient-accent);
+}
+.expanded-player-timeline input:focus-visible {
+  color: var(--player-ambient-accent);
 }
 .player-expanded button:not(:disabled):active {
   transform: scale(0.94);
@@ -376,10 +377,6 @@
   background: transparent;
   color: inherit;
   text-align: left;
-}
-.player-track-copy:focus-visible {
-  outline: 2px solid var(--amber);
-  outline-offset: 4px;
 }
 .player-queue-panel.is-immersive {
   inset: 76px 20px 20px auto;

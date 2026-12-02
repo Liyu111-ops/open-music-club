@@ -28,6 +28,5 @@
   background: var(--amber);
 }
 .player-volume-slider-thumb:focus-visible {
-  outline: 2px solid var(--amber);
-  outline-offset: 4px;
+  background-color: var(--ink);
 }

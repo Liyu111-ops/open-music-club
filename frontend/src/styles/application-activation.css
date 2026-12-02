@@ -281,12 +281,13 @@
 .application-mobile-back {
   display: none;
 }
-.application-admin button:focus-visible,
 .application-admin a:focus-visible,
-.application-standalone :focus-visible,
-.application-confirm-dialog button:focus-visible {
-  outline: 2px solid var(--amber);
-  outline-offset: 4px;
+.application-standalone a:focus-visible {
+  color: var(--keyboard-focus-color);
+}
+.application-link-panel .field-label input:focus-visible {
+  border-color: var(--keyboard-focus-color);
+  background-color: var(--keyboard-focus-fill);
 }
 @media (max-width: 700px) {
   .application-admin-header {

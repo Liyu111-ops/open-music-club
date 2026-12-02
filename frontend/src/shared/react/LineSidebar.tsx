@@ -188,10 +188,6 @@ export default function LineSidebar({
               type="button"
               className="line-sidebar__button"
               aria-current={active === index ? 'page' : undefined}
-              onFocus={() => {
-                targets.current = items.map((_, candidate) => (candidate === index ? 1 : 0));
-                start();
-              }}
               onClick={() => {
                 if (activeIndex === undefined) setSelected(index);
                 onItemClick?.(index, label);
