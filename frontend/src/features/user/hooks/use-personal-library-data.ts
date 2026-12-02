@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import {
+  PERSONAL_TRACKS_PER_PAGE,
   PersonalLibraryError,
   toPersonalSong,
   type PersonalTrack,
@@ -133,12 +134,12 @@ export function usePersonalLibraryData({
         setTracks(detail?.tracks || []);
       } else if (sectionRef.current === 'favorites') {
         let favoritePage = pageIndexRef.current;
-        let nextTracks = await api.likes(favoritePage * 5);
+        let nextTracks = await api.likes(favoritePage * PERSONAL_TRACKS_PER_PAGE);
         if (unmountedRef.current || current !== requestRef.current) return false;
-        // 喜爱每页 5 首、接口多取 1 首探测下一页；取消最后一首后回退，避免停在空页。
+        // 接口多取 1 首探测下一页，取消末页最后一首后回退。
         while (favoritePage > 0 && nextTracks.length === 0) {
           favoritePage -= 1;
-          nextTracks = await api.likes(favoritePage * 5);
+          nextTracks = await api.likes(favoritePage * PERSONAL_TRACKS_PER_PAGE);
           if (unmountedRef.current || current !== requestRef.current) return false;
         }
         if (favoritePage !== pageIndexRef.current) setPageIndex(favoritePage);

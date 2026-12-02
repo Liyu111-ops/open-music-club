@@ -3,6 +3,7 @@ import { formatDurationMs } from '../../shared/format.ts';
 
 import type { TrackReference } from '../../shared/music.ts';
 export type { TrackReference } from '../../shared/music.ts';
+export const PERSONAL_TRACKS_PER_PAGE = 8;
 export type PersonalTrack = TrackReference & {
   trackKey: string;
   title: string;
@@ -223,7 +224,7 @@ export function createPersonalLibraryClient(fetcher: Fetcher = globalThis.fetch.
       }),
     removeTrack: (id: number, track: TrackReference) =>
       request(`/api/me/playlists/${id}/tracks/${track.source}/${track.sourceId}`, 'DELETE'),
-    likes: (offset = 0) => likesPage(offset, 6),
+    likes: (offset = 0) => likesPage(offset, PERSONAL_TRACKS_PER_PAGE + 1),
     likesPage,
     uploads: async (userId: number) =>
       (

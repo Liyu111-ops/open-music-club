@@ -227,7 +227,7 @@ describe('用户页面真实数据界面', () => {
     const { playPlaylistTracks } = await import(
       pathToFileURL(frontend('features/user/hooks/use-personal-library-data.ts')).href
     );
-    const tracks = Array.from({ length: 7 }, (_, index) => ({
+    const tracks = Array.from({ length: 12 }, (_, index) => ({
       source: 'local',
       sourceId: String(index + 1),
       trackKey: `local:${index + 1}`,
@@ -243,7 +243,7 @@ describe('用户页面真实数据界面', () => {
       enqueue: (song) => calls.push(`queue:${song.key}`),
       play: async (song) => calls.push(`play:${song.key}`),
     });
-    assert.equal(count, 6);
+    assert.equal(count, 11);
     assert.deepEqual(calls, [
       'queue:local:1',
       'queue:local:3',
@@ -251,6 +251,11 @@ describe('用户页面真实数据界面', () => {
       'queue:local:5',
       'queue:local:6',
       'queue:local:7',
+      'queue:local:8',
+      'queue:local:9',
+      'queue:local:10',
+      'queue:local:11',
+      'queue:local:12',
       'play:local:1',
     ]);
     calls.length = 0;

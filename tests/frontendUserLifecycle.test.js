@@ -312,10 +312,10 @@ it('取消喜爱末页最后一首后回退上一页，不停留在空页', asyn
         likes: async (offset) => {
           offsets.push(offset);
           return offset === 0
-            ? Array.from({ length: removed ? 5 : 6 }, (_, i) => track(i + 1))
+            ? Array.from({ length: removed ? 8 : 9 }, (_, i) => track(i + 1))
             : removed
               ? []
-              : [track(6)];
+              : [track(9)];
         },
         setLiked: async (_track, liked) => {
           assert.equal(liked, false);
@@ -324,12 +324,14 @@ it('取消喜爱末页最后一首后回退上一页，不停留在空页', asyn
       }),
     );
     await h.click('[data-user-tab="favorites"]');
+    assert.equal(h.require('.user-track-list').childElementCount, 8);
     await h.click('[data-user-page-step="1"]');
-    await h.click('[data-user-like="local:6"]');
+    assert.equal(h.require('.user-track-list').childElementCount, 1);
+    await h.click('[data-user-like="local:9"]');
     assert.match(h.require('.user-pagination').textContent, /第 1 页/);
     assert.equal(h.require('[data-user-page-step="-1"]').disabled, true);
     assert.equal(h.require('[data-user-page-step="1"]').disabled, true);
-    assert.deepEqual(offsets, [0, 5, 5, 0]);
+    assert.deepEqual(offsets, [0, 8, 8, 0]);
   });
 });
 

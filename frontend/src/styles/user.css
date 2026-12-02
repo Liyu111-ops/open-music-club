@@ -699,18 +699,21 @@
   margin: 0;
 }
 .user-track-list {
-  display: grid;
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-height: 0;
-  grid-template-rows: repeat(5, minmax(0, 1fr));
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
 }
 .user-track-row {
   display: grid;
-  min-height: 0;
-  grid-template-columns: minmax(24px, 44px) minmax(0, 1fr) auto;
+  flex-shrink: 0;
+  min-height: 56px;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
-  padding: 8px 0;
+  padding: 5px 0;
   border-bottom: 1px solid var(--color-border-47);
 }
 .user-track-row img {
@@ -761,6 +764,9 @@
 .user-list-detail-actions .user-play-button {
   font-size: 1rem;
 }
+.user-track-actions .user-icon-button:focus-visible {
+  outline-offset: -2px;
+}
 .user-icon-button svg {
   width: 18px;
   height: 18px;
@@ -808,8 +814,7 @@
   }
 }
 .user-data-empty {
-  grid-row: 1 / -1;
-  align-self: center;
+  margin: auto 0;
   color: var(--color-text-84);
   font-size: 0.8rem;
   text-align: center;
@@ -840,8 +845,9 @@
 }
 @media (max-width: 900px) {
   .user-track-row {
+    min-height: 48px;
     gap: 6px;
-    grid-template-columns: 30px minmax(0, 1fr) auto;
+    grid-template-columns: 36px minmax(0, 1fr) auto;
   }
   .user-track-actions {
     gap: 3px;

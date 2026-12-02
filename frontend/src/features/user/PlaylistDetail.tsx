@@ -1,5 +1,9 @@
+import { useLayoutEffect, useRef } from 'react';
 import { Icon } from '../../shared/react/ui.tsx';
-import type { PersonalTrack } from '../../services/music/personal-library.ts';
+import {
+  PERSONAL_TRACKS_PER_PAGE,
+  type PersonalTrack,
+} from '../../services/music/personal-library.ts';
 import type { UserSection } from './types.ts';
 import { PlaylistHeader, type PlaylistHeaderProps } from './PlaylistHeader.tsx';
 import { UserTrackRow, type UserTrackRowProps } from './UserTrackRow.tsx';
@@ -59,14 +63,20 @@ export function PlaylistDetail({
   onStep: (step: number) => void;
   onTrackAction: UserTrackRowProps['onAction'];
 }) {
-  const visibleTracks =
-    section === 'favorites' ? tracks.slice(0, 5) : tracks.slice(pageIndex * 5, pageIndex * 5 + 5);
-  const more = section === 'favorites' ? tracks.length > 5 : (pageIndex + 1) * 5 < tracks.length;
+  const listRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (listRef.current) listRef.current.scrollTop = 0;
+  }, [pageIndex, section, selectedId]);
+
+  const start = section === 'favorites' ? 0 : pageIndex * PERSONAL_TRACKS_PER_PAGE;
+  const end = start + PERSONAL_TRACKS_PER_PAGE;
+  const visibleTracks = tracks.slice(start, end);
+  const more = end < tracks.length;
   const removable = selectedId !== null;
   return (
     <>
       {header && <PlaylistHeader {...header} />}
-      <div className="user-track-list">
+      <div className="user-track-list" ref={listRef}>
         {visibleTracks.length === 0 ? (
           <p className="user-data-empty">
             {section === 'uploads'
