@@ -112,7 +112,7 @@ frontend/src/
 - `usePlayerLikes` 按客户端及 `source:sourceId` 合并当前曲与队列的在途收藏读取，完成或失败后立即移除，不缓存已完成结果；写入成功后主动使写入期间的读取失效，再同步最新状态。队列打开的刷新语义及不同音乐来源隔离保持不变。个人库读取每个异步阶段都检查当前请求，已被新刷新取代或卸载的列表响应不再续发歌单详情请求。
 - `UserSidebar`、`PlaylistDetail`、`PlaylistHeader`、`UserTrackRow`、`CreatePlaylistDialog`、`DeletePlaylistDialog` 呈现原有 DOM 与动作；不另建播放器或发起请求。个人页入口及各模块目标为 350 行以内，由行数测试约束；最近播放占位入口已移除，历史聆听由音乐足迹承载；用户页新增独立 React 像素工坊，不新增昵称编辑功能。
 
-- `Workspace` 入口不超过 100 行，统一创建稳定的播放器命令对象（play/enqueue/choosePlaylist/closeQueue/replaceAndPlay/syncLiked），调用时读取当前 PlayerView ref；`WorkspaceView` 沿用原页面 JSX、DOM 标记与懒加载保留策略。`use-workspace-navigation` 统一受控路由与本地导航、visited 和切页清除搜索；`use-archive-keyboard` 保留输入区、设置、入场、展开播放器、业务弹窗及档案详情的原按键优先级，并在卸载时移除监听。
+- `Workspace` 入口不超过 100 行，统一创建稳定的播放器命令对象（play/enqueue/choosePlaylist/closeQueue/replaceAndPlay/syncLiked），调用时读取当前 PlayerView ref；`WorkspaceView` 沿用原页面 JSX、DOM 标记与懒加载保留策略。`use-workspace-navigation` 统一受控路由与本地导航、visited 和切页清除搜索；`use-archive-keyboard` 管理方向键焦点和 Esc 的视图层级，卸载时移除监听及待归焦任务。
 - `use-workspace-scene` 保留原 layout effect 的场景创建/销毁、减少动态效果、播放动效偏好和可见性同步，不改动场景算法。`GooeySearch` 的可选 inputRef 与内部聚焦共用真实输入元素，关闭/卸载由 React 清空；工作区快捷键与搜索面板关闭后的焦点归还通过 ref 定位输入，搜索入口按钮仍使用专用 data 标记回退。
 
 - `App` 顶层入口不超过 80 行，保留 BrowserRouter、重置密码及激活/验证邮件路由和 fragment 凭证即时清除；原认证阶段视图由 `SessionApp` 呈现。`use-auth-machine` 保留 stage/role、身份代次、卸载标记、1150ms 计时器，以及恢复、密码认证、验证完成和退出的原时序，路由位置变化同样作废迟到结果；退出请求失败时保留当前阶段。
@@ -217,7 +217,7 @@ frontend/src/
 - 后端 `/api/netease/search` 内部使用 vendor cloudsearch，外部参数及登录/限流规则不变；新增 `GET /api/netease/artist/songs?id=&limit=&offset=`，限制正整数 ID、1～100 条分页，固定热门顺序，丢弃 Cookie、proxy 等非白名单参数，复用统一网易云权限及错误脱敏。
 - 本地与网易云分别请求各自 API，只在展示层合并为统一 Track。队列项始终记录具体音源；同一录音的多个来源可归组展示，但无法可靠确认时保持为不同歌曲。
 - 播放器切歌不改变播放器位置；动效只用于说明状态变化，支持 `prefers-reduced-motion`，减少动态效果时直接显示最终状态。
-- 无障碍：按钮提供文本或 `aria-label`；键盘可完成搜索、切歌、播放/暂停和关闭弹窗；焦点状态不只依赖颜色；封面提供替代文本；空列表、失效音源、上游不可用和会话失效都有清晰状态。
+- 无障碍：按钮提供文本或 `aria-label`；Tab 按顺序定位控件。方向键按布局移动真实焦点，首次从当前顶部导航开始，音乐库导航按下进入三维墙。回车激活控件，三维墙获得焦点时方向键选择专辑、回车打开详情。搜索、队列、展开播放器和弹窗内的按键优先于底层页面；文本编辑、滑杆、侧栏宽度和队列手柄使用本身的键盘动作。Esc 每次返回一层，歌曲翻页将键盘焦点移到新页首个可操作控件。封面提供替代文本，空列表、失效音源、上游不可用和会话失效都有清晰状态。
 - 前端不保存密码、TOTP 密钥或恢复码，不展示后端堆栈、路径、Session 或上游错误；管理员权限最终由后端校验，不能只靠隐藏按钮。
 
 早期草案中的流量、常驻播放器、播放偏好、设备管理、缓存等设置仍是占位或禁用项，不是已实现事实。原最近播放占位页面已移除，相关记录统一从音乐足迹查看。以下产品选择仍未确认，不在实现时默认已定：歌单是否支持公开分享/协作/自定义封面；喜爱是否扩展到专辑；启动画面每次登录播放还是每 Session 一次；展开播放器是否长期保留歌词区；首页一次展示多少张专辑及排序；无专辑单曲的归类方式。

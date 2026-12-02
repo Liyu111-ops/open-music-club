@@ -152,6 +152,7 @@ export function WorkspaceView({
       <section
         className="album-wave-stage"
         data-wave-field
+        tabIndex={0}
         aria-label="三维专辑档案选择"
         inert={page !== 'archive' || entering}
       >

@@ -173,6 +173,13 @@ button:hover:not(:disabled):not([aria-disabled='true']) .ui-icon[data-ui-icon='c
   z-index: 2;
   overflow: hidden;
 }
+.album-wave-stage:focus-visible {
+  outline: 2px solid var(--color-accent-09);
+  outline-offset: -4px;
+}
+.album-archive :focus-visible {
+  scroll-margin: 4px;
+}
 .archive-three-scene,
 .archive-three-scene canvas {
   width: 100%;

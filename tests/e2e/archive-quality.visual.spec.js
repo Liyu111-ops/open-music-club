@@ -75,6 +75,7 @@ test('三维档案墙使用原始画质开场，拖动切到流畅画质并在�
   await closeSettings();
   await expect(toggle).toBeHidden();
   const selection = await wall.getAttribute('data-acceptance-selection');
+  await page.locator('[data-wave-field]').focus();
   await page.keyboard.press('ArrowDown');
   await expect(wall).not.toHaveAttribute('data-acceptance-selection', selection);
 

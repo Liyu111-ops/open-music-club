@@ -83,6 +83,7 @@ test('真实档案模型首帧与键盘选择', async ({ page }) => {
     .poll(async () => Number(await scene.getAttribute('data-acceptance-frames')))
     .toBeGreaterThan(0);
   const selection = await scene.getAttribute('data-acceptance-selection');
+  await page.locator('[data-wave-field]').focus();
   await page.keyboard.press('ArrowDown');
   await expect.poll(() => scene.getAttribute('data-acceptance-selection')).not.toBe(selection);
 });

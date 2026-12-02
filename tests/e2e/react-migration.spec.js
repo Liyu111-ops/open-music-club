@@ -674,7 +674,7 @@ test('个人专辑在原三列循环中可打开，使用账号封面并保留�
   expect(playlistRequests).toBe(0);
   const detail = page.locator('[data-album-detail]');
   const open = async (title, cover) => {
-    await page.evaluate(() => document.activeElement.blur());
+    await expect(page.locator('[data-wave-field]')).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(detail.getByRole('heading', { name: title, exact: true })).toBeVisible();
     // 大屏的可见封面由三维场景绘制，检查详情使用的同源封面字段。
@@ -682,6 +682,7 @@ test('个人专辑在原三列循环中可打开，使用账号封面并保留�
     await expect(detail.locator('[data-album-play]').first()).toBeVisible();
   };
   // 原三列的首张与第八张位置保持不变，继续向下到个人专辑。
+  await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowRight');
   await expect(counter).toHaveText('09');
   for (let index = 0; index < 7; index++) await page.keyboard.press('ArrowDown');
