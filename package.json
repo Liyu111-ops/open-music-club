@@ -2,6 +2,7 @@
   "name": "open-music-club",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "packageManager": "pnpm@12.3.4",
   "description": "面向公网部署的音乐共享与播放服务",
   "main": "src/server.js",

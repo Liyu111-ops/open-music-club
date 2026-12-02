@@ -45,3 +45,7 @@ storage/temp/*
 artifacts/
 playwright-report/
 test-results/
+
+# 本地备忘、临时草稿、审查报告及过程日志统一使用 .local.md 后缀
+*.local.md
+docs/**/*.local.md
