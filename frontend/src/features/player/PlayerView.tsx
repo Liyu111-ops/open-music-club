@@ -32,6 +32,7 @@ export interface PlayerViewProps {
   personalLibrary: ReturnType<typeof createPersonalLibraryClient>;
   selectedAlbum: PlayerPreview;
   defaultTrack: SearchItem;
+  keepPlayerVisible?: boolean;
   onExpandedChanged(open: boolean): void;
   collectionChanged(): void;
   onOpenRoom?(): void;
@@ -86,7 +87,11 @@ export const PlayerView = forwardRef<PlayerViewHandle, PlayerViewProps>(
     const animationRef = useRef<QueueAddFlightsHandle | null>(null);
     const onAdded = useCallback(() => animationRef.current?.added(), []);
     const collection = usePlayerCollection({ personalLibrary, disposedRef, collectionChangedRef });
-    const visibility = usePlayerVisibility({ animationRef, onExpandedChangedRef });
+    const visibility = usePlayerVisibility({
+      animationRef,
+      onExpandedChangedRef,
+      keepVisible: props.keepPlayerVisible,
+    });
     const { queueOpen, expanded, playerVisible } = visibility;
     const queueActions = usePlayerQueue({
       queue,

@@ -12,6 +12,10 @@ import {
 } from '../features/music-library/search-album.ts';
 import { PlayerView } from '../features/player/PlayerView.tsx';
 import { SettingsDialog } from '../features/settings/SettingsDialog.tsx';
+import {
+  readKeepPlayerVisible,
+  saveKeepPlayerVisible,
+} from '../features/settings/player-visibility.ts';
 import { Brand, Icon } from '../shared/react/ui.tsx';
 import { ErrorBoundary } from '../shared/react/ErrorBoundary.tsx';
 import type { PlayerCommands, WorkspaceProps, WorkspaceRefs } from './types.ts';
@@ -73,6 +77,11 @@ export function WorkspaceView({
     refs;
   const { page, route, visited, show, songQuery, setSongQuery } = navigation;
   const [searchAlbum, setSearchAlbum] = useState<SearchAlbumSelection>();
+  const [keepPlayerVisible, setKeepPlayerVisible] = useState(readKeepPlayerVisible);
+  const changePlayerVisibility = (enabled: boolean) => {
+    saveKeepPlayerVisible(enabled);
+    setKeepPlayerVisible(enabled);
+  };
   const closeSearch = () => setSongQuery(null);
   const { scene, entryPhase, pageEntryPhase, entering } = archiveScene;
   const { albums, refresh } = usePersonalAlbums(client, page === 'archive', recentPlaybackRevision);
@@ -225,6 +234,7 @@ export function WorkspaceView({
           root={archive}
           selectedAlbum={selected}
           defaultTrack={albumTrack(selected)}
+          keepPlayerVisible={keepPlayerVisible}
           onExpandedChanged={onExpandedChanged}
           collectionChanged={collectionChanged}
           onOpenRoom={onOpenRoom}
@@ -261,6 +271,8 @@ export function WorkspaceView({
         onPlaybackMotionChange={archiveScene.changePlaybackMotion}
         lowArchiveQuality={archiveScene.lowArchiveQuality}
         onLowArchiveQualityChange={archiveScene.changeLowArchiveQuality}
+        keepPlayerVisible={keepPlayerVisible}
+        onKeepPlayerVisibleChange={changePlayerVisibility}
         ref={settings}
         logout={onLogout}
         onOpen={() => onSettingsOpenChanged(true)}

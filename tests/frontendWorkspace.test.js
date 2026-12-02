@@ -268,6 +268,47 @@ it('真实 React 工作区切页保持队列和单一音频，清空后可点击
   );
 });
 
+it('开启底栏常驻会取消待执行的隐藏，关闭后恢复原隐藏计时', async () => {
+  await withReactHarness(async (h) => {
+    const { usePlayerVisibility } =
+      await import('../frontend/src/features/player/hooks/usePlayerVisibility.ts');
+    const timers = new Map();
+    let sequence = 0;
+    h.window.setTimeout = (callback) => {
+      timers.set(++sequence, callback);
+      return sequence;
+    };
+    h.window.clearTimeout = (id) => timers.delete(id);
+    let player;
+    function Probe({ keepVisible }) {
+      player = usePlayerVisibility({
+        keepVisible,
+        animationRef: h.React.useRef(null),
+        onExpandedChangedRef: h.React.useRef(() => {}),
+      });
+      return null;
+    }
+    const render = (keepVisible) => h.render(h.React.createElement(Probe, { keepVisible }));
+    await render(false);
+    assert.equal(player.playerVisible, false);
+    await h.React.act(async () => player.revealForFlight());
+    assert.equal(player.playerVisible, true);
+    player.schedulePlayerHide();
+    assert.equal(timers.size, 1);
+    const stale = [...timers.values()][0];
+    await render(true);
+    assert.equal(timers.size, 0);
+    await h.React.act(async () => stale());
+    player.schedulePlayerHide();
+    assert.equal(timers.size, 0);
+    assert.equal(player.playerVisible, true);
+    await render(false);
+    assert.equal(timers.size, 1);
+    await h.React.act(async () => [...timers.values()][0]());
+    assert.equal(player.playerVisible, false);
+  });
+});
+
 it('普通动效下直接进入非音乐库页面，待加载的档案墙不能锁定共享导航与键盘返回', async () => {
   await withReactHarness(async (h) => {
     h.window.matchMedia = (query) => ({

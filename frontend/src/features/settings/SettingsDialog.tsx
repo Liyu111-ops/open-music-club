@@ -32,6 +32,8 @@ export const SettingsDialog = forwardRef<
     onPlaybackMotionChange?: (enabled: boolean) => void;
     lowArchiveQuality?: boolean;
     onLowArchiveQualityChange?: (enabled: boolean) => void;
+    keepPlayerVisible?: boolean;
+    onKeepPlayerVisibleChange?: (enabled: boolean) => void;
     logout?: () => Promise<void>;
     onOpen: () => void;
     onClose: () => void;
@@ -46,6 +48,8 @@ export const SettingsDialog = forwardRef<
     onPlaybackMotionChange,
     lowArchiveQuality = false,
     onLowArchiveQualityChange,
+    keepPlayerVisible = false,
+    onKeepPlayerVisibleChange,
   },
   ref,
 ) {
@@ -175,8 +179,12 @@ export const SettingsDialog = forwardRef<
           <SettingsRow name="减少动态效果" description="简化界面过渡和三维动态">
             <PreviewToggle label="减少动态效果" />
           </SettingsRow>
-          <SettingsRow name="播放器常驻显示" description="仅展示，保留原有播放器设置">
-            <PreviewToggle label="播放器常驻显示" />
+          <SettingsRow name="播放器常驻显示" description="开启后底部播放栏保持显示">
+            <SettingsSwitch
+              label="播放器常驻显示"
+              checked={keepPlayerVisible}
+              onChange={onKeepPlayerVisibleChange}
+            />
           </SettingsRow>
           <SettingsRow name="歌词字号" description="展开播放器中的歌词文字大小">
             <select aria-label="歌词字号" disabled>
@@ -302,7 +310,7 @@ export const SettingsDialog = forwardRef<
         {heading('数据与关于')}
         <SettingsRow
           name="恢复默认设置"
-          description="主题、三维档案墙画质与播放动效偏好保存在当前浏览器"
+          description="主题、底栏常驻、三维档案墙画质与播放动效偏好保存在当前浏览器"
         >
           <button type="button" disabled>
             恢复默认

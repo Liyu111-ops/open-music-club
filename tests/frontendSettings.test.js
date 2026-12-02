@@ -3,7 +3,7 @@ const { withReactHarness } = require('./helpers/reactHarness');
 const assert = require('node:assert/strict');
 const { it } = require('node:test');
 
-it('设置仅展示左右分栏 UI，复用关闭图标，不保存或应用播放器偏好', async () => {
+it('设置按分类呈现，复用关闭图标并将播放控制留给工作区', async () => {
   await withReactHarness(async (h) => {
     const { SettingsDialog } = await import('../frontend/src/features/settings/SettingsDialog.tsx');
     const ref = h.React.createRef();
@@ -14,8 +14,10 @@ it('设置仅展示左右分栏 UI，复用关闭图标，不保存或应用播�
     assert.equal(h.require('[data-settings-close] [data-ui-icon]').dataset.uiIcon, 'close');
     for (const name of ['账号与安全', '播放偏好', '外观与动效', '上传偏好', '数据与关于'])
       assert.ok(h.require('[data-settings-dialog]').textContent.includes(name));
-    assert.match(h.require('[data-settings-content]').textContent, /仅展示/);
-    assert.equal(h.require('[aria-label="播放器常驻显示"]').disabled, true);
+    assert.equal(h.require('[aria-label="减少动态效果"]').disabled, true);
+    const visibility = h.require('[aria-label="播放器常驻显示"]');
+    assert.equal(visibility.disabled, false);
+    assert.equal(visibility.getAttribute('aria-checked'), 'false');
     await h.click('[data-settings-category="playback"]');
     assert.equal(h.require('[aria-label="默认音量"]').disabled, true);
     assert.equal(h.require('[aria-label="播放模式"]').disabled, true);
@@ -33,6 +35,52 @@ it('设置仅展示左右分栏 UI，复用关闭图标，不保存或应用播�
   });
   const source = fs.readFileSync('frontend/src/features/settings/SettingsDialog.tsx', 'utf8');
   assert.doesNotMatch(source, /localStorage|audio\.volume|setQuality|playerAutoHide|playerPinned/);
+});
+
+it('播放器常驻开关复用设置控件并保存当前浏览器偏好', async () => {
+  await withReactHarness(async (h) => {
+    const { SettingsDialog } = await import('../frontend/src/features/settings/SettingsDialog.tsx');
+    const { readKeepPlayerVisible, saveKeepPlayerVisible } =
+      await import('../frontend/src/features/settings/player-visibility.ts');
+    assert.equal(readKeepPlayerVisible(), false);
+    const ref = h.React.createRef();
+    const selector = '[aria-label="播放器常驻显示"]';
+    function Settings() {
+      const [visible, setVisible] = h.React.useState(readKeepPlayerVisible);
+      return h.React.createElement(SettingsDialog, {
+        ref,
+        onOpen() {},
+        onClose() {},
+        keepPlayerVisible: visible,
+        onKeepPlayerVisibleChange(value) {
+          saveKeepPlayerVisible(value);
+          setVisible(value);
+        },
+      });
+    }
+    await h.render(h.React.createElement(Settings));
+    await h.React.act(async () => ref.current.show());
+    const toggle = h.require(selector);
+    const motion = h.require('[aria-label="播放动效"]');
+    assert.equal(toggle.getAttribute('role'), 'switch');
+    assert.equal(toggle.className, motion.className);
+    assert.equal(toggle.style.cssText, motion.style.cssText);
+    await h.click(selector);
+    assert.equal(toggle.getAttribute('aria-checked'), 'true');
+    assert.equal(readKeepPlayerVisible(), true);
+    assert.equal(motion.getAttribute('aria-checked'), 'true');
+    await h.click(selector);
+    assert.equal(readKeepPlayerVisible(), false);
+    Object.defineProperty(h.window, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new Error('blocked');
+      },
+    });
+    await h.click(selector);
+    assert.equal(toggle.getAttribute('aria-checked'), 'true');
+    assert.equal(readKeepPlayerVisible(), false);
+  });
 });
 
 it('真实设置弹窗保留工作区 DOM，关闭和退出错误均可恢复', async () => {
