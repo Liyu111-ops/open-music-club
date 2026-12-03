@@ -41,8 +41,15 @@ function formatIncoming(row) {
   };
 }
 
-function formatFriend(row) {
-  return { ...row, acceptedAt: new Date(row.acceptedAt).toISOString() };
+function formatFriend({ userId, nickname, acceptedAt, avatarVersion }) {
+  return {
+    userId,
+    nickname,
+    acceptedAt: new Date(acceptedAt).toISOString(),
+    avatarUrl: avatarVersion
+      ? `/api/me/friends/${userId}/avatar?v=${encodeURIComponent(avatarVersion)}`
+      : null,
+  };
 }
 
 function maskEmail(email) {
@@ -73,6 +80,15 @@ function createFriendsRouter({ database, sessionSecret, submitLimiter }) {
       formatFriend,
     ),
   );
+  router.get('/:userId/avatar', (req, res) => {
+    const friendId = parseInteger(req.params.userId);
+    if (!Number.isSafeInteger(friendId) || friendId < 1) {
+      return res.status(400).json({ success: false, message: '用户编号无效' });
+    }
+    const avatar = friends.readAvatar(req.user.id, friendId);
+    if (!avatar) return res.status(404).json({ success: false, message: '好友头像不可用' });
+    return res.type('image/webp').send(avatar);
+  });
   router.get('/requests/incoming', (req, res) =>
     listResponse(
       res,

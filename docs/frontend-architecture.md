@@ -109,6 +109,7 @@ frontend/src/
 - `CompactPlayer` 与 `ExpandedPlayer` 只呈现状态和转交动作，不持有音频、网络请求或焦点生命周期。可见性 hook 负责展开/收起的焦点归还与重试取消；歌词 hook 负责请求序号、中止和容器内滚动；队列 hook 保留删除/清空、版本快照及串行持久化的原行为。
 
 - `features/user/UserPage.tsx` 保留 `refresh`、`hasOpenDialog` 与管理员审核装配入口；`use-personal-library-data` 负责 lists/tracks/section/pageIndex、过渡和最新请求，`use-playlist-mutations` 负责创建/重命名/删除与互斥状态，`use-profile` 负责昵称、头像校验和上传版本保护。头像上传绑定资料代次与身份，401 清理及身份切换会作废迟到的成功/失败响应；首次资料加载与同身份上传可正常交错，原身份 A→B→A 后的旧上传也不能恢复。读取与写入通过同一刷新入口协调，不复制数据状态或扩张跨 feature 白名单。
+- 已确认的好友列表显示对方现有头像。头像读取每次由后端校验双方的好友关系，解除后旧地址立即失效。没有头像或图片加载失败时显示默认图标，待处理和已提交的申请也使用默认图标。
 - `usePlayerLikes` 按客户端及 `source:sourceId` 合并当前曲与队列的在途收藏读取，完成或失败后立即移除，不缓存已完成结果；写入成功后主动使写入期间的读取失效，再同步最新状态。队列打开的刷新语义及不同音乐来源隔离保持不变。个人库读取每个异步阶段都检查当前请求，已被新刷新取代或卸载的列表响应不再续发歌单详情请求。
 - `UserSidebar`、`PlaylistDetail`、`PlaylistHeader`、`UserTrackRow`、`CreatePlaylistDialog`、`DeletePlaylistDialog` 呈现原有 DOM 与动作；不另建播放器或发起请求。个人页入口及各模块目标为 350 行以内，由行数测试约束；最近播放占位入口已移除，历史聆听由音乐足迹承载；用户页新增独立 React 像素工坊，不新增昵称编辑功能。
 

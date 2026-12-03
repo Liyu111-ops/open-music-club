@@ -1,7 +1,7 @@
 const ROOT = '/api/me/friends';
 export const FRIENDS_PAGE_SIZE = 20;
 export type FriendsView = 'friends' | 'incoming' | 'outgoing';
-export type FriendRow = { id: string; label: string; date: string };
+export type FriendRow = { id: string; label: string; date: string; avatarUrl?: string | null };
 type FriendsPage = { rows: FriendRow[]; hasMore: boolean };
 
 const errorMessages: Record<number, string> = {
@@ -70,17 +70,23 @@ export function createFriendsClient(fetcher: typeof fetch = globalThis.fetch.bin
     const result = (await request(`${path}?${query}`, signal)) as Partial<{
       success: boolean;
       hasMore: boolean;
-      friends: { userId: number; nickname: string; acceptedAt: string }[];
+      friends: {
+        userId: number;
+        nickname: string;
+        acceptedAt: string;
+        avatarUrl?: string | null;
+      }[];
       requests: { id: string; nickname: string; requestedAt: string }[];
       submissions: { id: string; maskedEmail: string; submittedAt: string }[];
     }> | null;
     if (result?.success !== true || typeof result.hasMore !== 'boolean') throw new FriendsError(0);
     let rows: FriendRow[] | undefined;
     if (view === 'friends' && Array.isArray(result.friends))
-      rows = result.friends.map(({ userId, nickname, acceptedAt }) => ({
+      rows = result.friends.map(({ userId, nickname, acceptedAt, avatarUrl }) => ({
         id: String(userId),
         label: nickname,
         date: acceptedAt,
+        avatarUrl,
       }));
     if (view === 'incoming' && Array.isArray(result.requests))
       rows = result.requests.map(({ id, nickname, requestedAt }) => ({

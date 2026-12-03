@@ -100,13 +100,24 @@ function createFriendsRepository(database) {
     ORDER BY submitted_at DESC, id DESC LIMIT @limit OFFSET @offset
   `);
   const selectFriends = database.prepare(`
-    SELECT friend.id AS userId, friend.nickname, relation.accepted_at AS acceptedAt
+    SELECT friend.id AS userId, friend.nickname, relation.accepted_at AS acceptedAt,
+           profile.avatar_version AS avatarVersion
     FROM friend_relationships AS relation
     JOIN users AS friend ON friend.id = CASE WHEN relation.requester_id = @userId
       THEN relation.recipient_id ELSE relation.requester_id END AND friend.status = 'active'
+    LEFT JOIN user_profiles AS profile ON profile.user_id = friend.id
     WHERE (relation.requester_id = @userId OR relation.recipient_id = @userId)
       AND relation.accepted_at IS NOT NULL
     ORDER BY relation.accepted_at DESC, friend.id DESC LIMIT @limit OFFSET @offset
+  `);
+  const selectFriendAvatar = database.prepare(`
+    SELECT profile.avatar_data AS avatar
+    FROM friend_relationships AS relation
+    JOIN users AS friend ON friend.id = @friendId AND friend.status = 'active'
+    JOIN user_profiles AS profile ON profile.user_id = friend.id
+    WHERE min(relation.requester_id, relation.recipient_id) = min(@userId, @friendId)
+      AND max(relation.requester_id, relation.recipient_id) = max(@userId, @friendId)
+      AND relation.accepted_at IS NOT NULL
   `);
   const findIncoming = database.prepare(`
     SELECT relation.requester_id, relation.submission_id
@@ -185,6 +196,7 @@ function createFriendsRepository(database) {
     listIncoming: (userId, page) => selectIncoming.all({ ...page, userId, now: Date.now() }),
     listOutgoing: (userId, page) => selectOutgoing.all({ ...page, userId, now: Date.now() }),
     listFriends: (userId, page) => selectFriends.all({ ...page, userId }),
+    readAvatar: (userId, friendId) => selectFriendAvatar.get({ userId, friendId })?.avatar,
     withdraw: (userId, submissionId) =>
       withdrawSubmission.run(submissionId, userId, Date.now()).changes > 0,
     remove: (userId, friendId) => deleteFriendship.run({ userId, friendId }).changes > 0,
