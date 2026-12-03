@@ -195,6 +195,60 @@
 [data-settings-status] {
   color: var(--amber);
 }
+.account-closure-action {
+  --button-hover-color: var(--color-danger-01);
+  color: var(--color-danger-01);
+}
+.account-closure-dialog {
+  width: min(460px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 26px;
+  border: 1px solid var(--hairline);
+  background: var(--color-surface-48);
+  color: var(--ink);
+}
+.account-closure-dialog::backdrop {
+  background: var(--backdrop-user);
+}
+.account-closure-dialog h2 {
+  margin: 0 26px 12px 0;
+  font-size: 1.25rem;
+}
+.account-closure-dialog p {
+  margin: 0 0 14px;
+  line-height: 1.55;
+}
+.account-closure-identity {
+  overflow-wrap: anywhere;
+}
+.account-closure-dialog :is(strong, [role='alert']) {
+  color: var(--color-danger-01);
+}
+.account-closure-dialog fieldset {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+}
+.account-closure-dialog label {
+  display: grid;
+  gap: 5px;
+}
+.account-closure-dialog input:not([type='checkbox']) {
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--hairline);
+  background: transparent;
+  color: inherit;
+}
+.account-closure-dialog .account-closure-confirmation {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
 @media (max-width: 650px) {
   .settings-dialog {
     width: 96vw;

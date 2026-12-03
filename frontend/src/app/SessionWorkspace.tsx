@@ -17,11 +17,13 @@ const Workspace = lazy(() => import('./Workspace.tsx'));
 
 export function SessionWorkspace({
   onLogout,
+  onAccountClosed,
   role,
   page,
   onNavigate,
 }: {
   onLogout(): Promise<void>;
+  onAccountClosed(): void;
   role: Role;
   page: WorkspaceRoute;
   onNavigate(page: WorkspaceRoute): void;
@@ -62,6 +64,7 @@ export function SessionWorkspace({
             await flushLastPlayed();
             await onLogout();
           }}
+          onAccountClosed={onAccountClosed}
           onOpenRoom={() => setPanelOpen(true)}
           onPersonalQueueReady={() => setQueueReady(true)}
         />

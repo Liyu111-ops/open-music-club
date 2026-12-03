@@ -143,13 +143,20 @@ export function useAuthMachine(api: AppServices = services) {
       setStage('authorized');
     }, 1150);
   };
-  const logout = async () => {
-    await api.logout();
+  const endSession = () => {
     if (disposed.current) return;
     generation.current++;
     clearTimeout(timer.current);
     setStage('login');
     navigate(loginHref(destination.current), { replace: true });
+  };
+  const logout = async () => {
+    await api.logout();
+    endSession();
+  };
+  const accountClosed = () => {
+    destination.current = workspacePaths.archive;
+    endSession();
   };
   const completeAuthorization = () => {
     setStage('workspace');
@@ -167,6 +174,7 @@ export function useAuthMachine(api: AppServices = services) {
     authenticate,
     verified,
     logout,
+    accountClosed,
     completeAuthorization,
     navigatePage,
   };

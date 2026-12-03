@@ -125,7 +125,7 @@ function createRateLimiters(config, createStore) {
       createStore?.('friendRequests'),
     ),
     ...Object.fromEntries(
-      ['listeningRooms', 'listeningRoomJoin'].map((name) => [
+      ['accountClosure', 'listeningRooms', 'listeningRoomJoin'].map((name) => [
         name,
         createRateLimiter(
           config.rateLimits[name],

@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 import { Modal } from '../../shared/react/ui.tsx';
 import { getThemeState, setThemePreference, subscribeTheme } from '../../shared/theme.ts';
 import { NeteaseAccountPanel } from './NeteaseAccountPanel.tsx';
+import { AccountClosureSettings } from './AccountClosureDialog.tsx';
 import { PreviewToggle, SettingsRow, SettingsSwitch } from './SettingsControls.tsx';
 import { PasswordForm } from '../auth/PasswordForm.tsx';
 import { TwoFactorPanel } from '../auth/TwoFactorPanel.tsx';
@@ -35,6 +36,7 @@ export const SettingsDialog = forwardRef<
     keepPlayerVisible?: boolean;
     onKeepPlayerVisibleChange?: (enabled: boolean) => void;
     logout?: () => Promise<void>;
+    onAccountClosed?: () => void;
     onOpen: () => void;
     onClose: () => void;
   }
@@ -42,6 +44,7 @@ export const SettingsDialog = forwardRef<
   {
     role = 'user',
     logout,
+    onAccountClosed,
     onOpen,
     onClose,
     playbackMotion = true,
@@ -283,6 +286,14 @@ export const SettingsDialog = forwardRef<
               退出登录
             </button>
           </SettingsRow>
+          {onAccountClosed && (
+            <AccountClosureSettings
+              administrator={role === 'admin'}
+              settingsOpen={open}
+              onBusyChange={reportBusy}
+              onComplete={onAccountClosed}
+            />
+          )}
         </>
       );
     if (category === 'upload')

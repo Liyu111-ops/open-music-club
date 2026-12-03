@@ -69,6 +69,7 @@ export function WorkspaceView({
     footprintRevision = 0,
     recentPlaybackRevision = 0,
     onLogout,
+    onAccountClosed,
     onOpenRoom,
     onPersonalQueueReady,
     initialIndex = 0,
@@ -275,6 +276,7 @@ export function WorkspaceView({
         onKeepPlayerVisibleChange={changePlayerVisibility}
         ref={settings}
         logout={onLogout}
+        onAccountClosed={onAccountClosed}
         onOpen={() => onSettingsOpenChanged(true)}
         onClose={() => onSettingsOpenChanged(false)}
       />

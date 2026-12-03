@@ -21,6 +21,7 @@ const { createLocalMusicConfig } = require('./config/localMusic');
 const { createLocalMusicRouter } = require('./routes/localMusic.routes');
 const { createPersonalLibraryRouter } = require('./routes/personalLibrary.routes');
 const { createUserProfileRouter } = require('./routes/userProfile.routes');
+const { createAccountClosureRouter } = require('./routes/accountClosure.routes');
 const { createFootprintRouter } = require('./routes/footprint.routes');
 const { createAvatarStudioRouter } = require('./routes/avatarStudio.routes');
 const { createFriendsRouter } = require('./routes/friends.routes');
@@ -216,6 +217,13 @@ function createApp({
     '/api/me',
     requireLogin,
     ...(rateLimiters ? [rateLimiters.personalLibrary] : []),
+    createAccountClosureRouter({
+      database,
+      factor: twoFactorService,
+      listeningRooms: app.locals.listeningRooms,
+      limiter: rateLimiters?.accountClosure,
+      logger: securityConfig.logger,
+    }),
     createUserProfileRouter(database),
     createPersonalLibraryRouter({ database, neteaseService }),
   );
@@ -258,6 +266,7 @@ function createApp({
     const invalidJson =
       error?.type === 'entity.parse.failed' &&
       (listeningRoomsRequest ||
+        requestPath === '/api/me/account' ||
         ['/api/footprint', '/api/me/friends'].some(
           (prefix) => req.path === prefix || req.path.startsWith(`${prefix}/`),
         ));

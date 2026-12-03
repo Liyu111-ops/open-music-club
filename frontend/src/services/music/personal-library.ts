@@ -228,10 +228,10 @@ export function createPersonalLibraryClient(fetcher: Fetcher = globalThis.fetch.
     likesPage,
     uploads: async (userId: number) =>
       (
-        await request<{ tracks: (PersonalTrack & { uploadedBy: { id: number } })[] }>(
+        await request<{ tracks: (PersonalTrack & { uploadedBy: { id: number } | null })[] }>(
           '/api/local/music',
         )
-      ).tracks.filter((track) => track.uploadedBy.id === userId),
+      ).tracks.filter((track) => track.uploadedBy?.id === userId),
     isLiked: async (track: TrackReference) =>
       (await request<{ liked: boolean }>(`/api/me/likes/${track.source}/${track.sourceId}`)).liked,
     setLiked: (track: TrackReference, liked: boolean) =>

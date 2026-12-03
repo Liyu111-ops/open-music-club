@@ -100,6 +100,19 @@ function createListeningRoomService() {
     }
   }
 
+  function removeMember(room, userId) {
+    if (room.hostId === userId) {
+      endRoom(room);
+      return;
+    }
+    room.members.delete(userId);
+    roomsByMember.delete(userId);
+    const connection = room.connections.get(userId);
+    room.connections.delete(userId);
+    connection?.stream.close('member-left');
+    publishRoom(room);
+  }
+
   function requireConnection(room, { userId, sessionId, connectionId }) {
     const connection = room.connections.get(userId);
     if (!connection || connection.id !== connectionId || connection.sessionId !== sessionId) {
@@ -169,17 +182,11 @@ function createListeningRoomService() {
       return snapshot(room);
     },
     leave(id, userId) {
-      const room = requireMember(id, userId);
-      if (room.hostId === userId) {
-        endRoom(room);
-      } else {
-        room.members.delete(userId);
-        roomsByMember.delete(userId);
-        const connection = room.connections.get(userId);
-        room.connections.delete(userId);
-        connection?.stream.close('member-left');
-        publishRoom(room);
-      }
+      removeMember(requireMember(id, userId), userId);
+    },
+    removeUser(userId) {
+      const room = roomsByMember.get(userId);
+      if (room) removeMember(room, userId);
     },
     subscribe(id, { userId, sessionId }, stream) {
       const room = requireMember(id, userId);
