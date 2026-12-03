@@ -149,11 +149,8 @@
   margin: 0 24px 16px 0;
   font-size: 1.15rem;
 }
-.player-quality-dialog button {
-  --button-hover-color: var(--color-text-01);
-}
 .player-quality-dialog button:focus-visible {
-  outline: 2px solid currentColor;
+  outline: 2px solid var(--keyboard-focus-color);
   outline-offset: 2px;
 }
 .player-quality-options {
@@ -170,7 +167,7 @@
   cursor: pointer;
 }
 .player-quality-options button[aria-pressed='true'] {
-  border-color: currentColor;
+  border-color: var(--amber);
   font-weight: 650;
 }
 .player-quality-dialog p {
