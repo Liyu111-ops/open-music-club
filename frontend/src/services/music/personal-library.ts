@@ -191,6 +191,8 @@ export function createPersonalLibraryClient(fetcher: Fetcher = globalThis.fetch.
       }),
     profile: async (signal?: AbortSignal) =>
       (await read<{ profile: UserProfile }>('/api/me/profile', signal)).profile,
+    saveNickname: async (nickname: string) =>
+      (await request<{ profile: UserProfile }>('/api/me/profile', 'PATCH', { nickname })).profile,
     uploadAvatar: async (file: File) => {
       const data = new FormData();
       data.append('file', file);

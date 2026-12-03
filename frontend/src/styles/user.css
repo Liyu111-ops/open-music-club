@@ -148,15 +148,61 @@
   border-radius: 50%;
   background: var(--color-success-01);
 }
-.user-identity small {
-  color: var(--color-text-68);
-  font-size: 0.59rem;
-  letter-spacing: 0.16em;
+.user-identity {
+  min-width: 0;
+  margin-block-start: -6px;
+  container-type: inline-size;
 }
-.user-identity p {
+.user-nickname {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: clamp(1.25rem, 12cqi, 2rem);
+  font-weight: 650;
+  line-height: 1.13;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.user-nickname:not(:disabled):hover {
+  text-decoration: underline from-font;
+  text-underline-offset: 0.13em;
+}
+.user-nickname:disabled {
+  cursor: default;
+}
+.user-nickname-edit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px;
+}
+.user-nickname-edit input {
+  min-width: 0;
+  padding: 4px 0;
+  border: 0;
+  border-bottom: 1px solid var(--hairline);
+  background: transparent;
+  color: var(--ink);
+  font-size: clamp(1rem, 8cqi, 1.4rem);
+}
+.user-nickname-edit button {
+  min-width: 26px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+.user-identity-error {
   margin-top: 4px;
-  color: var(--color-text-69);
-  font-size: 0.61rem;
+  color: var(--color-danger-01);
+  font-size: 0.75rem;
   line-height: 1.4;
 }
 .user-section-nav {

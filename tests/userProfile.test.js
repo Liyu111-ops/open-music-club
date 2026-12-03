@@ -82,6 +82,34 @@ describe('个人资料和音乐库持久化', () => {
       assert.equal((await request(app).get(url)).status, 401);
     assert.equal((await member.get('/api/me/avatar')).status, 404);
   });
+
+  it('只允许有 CSRF 的登录用户保存自己的昵称，同时保留现有头像', async () => {
+    const guest = request.agent(app).set('Origin', 'http://localhost:3000');
+    const guestToken = (await guest.get('/api/security/csrf-token')).body.csrfToken;
+    await guest
+      .patch('/api/me/profile')
+      .set('X-CSRF-Token', guestToken)
+      .send({ nickname: '新昵称' })
+      .expect(401);
+    await member.patch('/api/me/profile').send({ nickname: '新昵称' }).expect(403);
+    const { avatarUrl } = (await upload()).body.profile;
+    const token = (await member.get('/api/security/csrf-token')).body.csrfToken;
+    const rename = (nickname) =>
+      member
+        .patch('/api/me/profile')
+        .set('X-CSRF-Token', token)
+        .send({ nickname, userId: 2, role: 'admin' });
+    for (const nickname of ['   ', 'a'.repeat(81), '换\n行', { value: '错误类型' }]) {
+      await rename(nickname).expect(400);
+    }
+    const saved = await rename('  新昵称  ')
+      .expect('Cache-Control', 'private, no-store')
+      .expect(200);
+    assert.deepEqual(saved.body.profile, { id: 1, nickname: '新昵称', avatarUrl });
+    assert.deepEqual((await member.get('/api/me/profile')).body.profile, saved.body.profile);
+    assert.equal((await other.get('/api/me/profile')).body.profile.nickname, 'other');
+    assert.equal((await member.get('/api/auth/me')).body.user.role, 'user');
+  });
   it('头像经过转码后写入数据库，其他账号看不到，响应不泄漏内部数据', async () => {
     const uploaded = await upload();
     assert.equal(uploaded.status, 200);

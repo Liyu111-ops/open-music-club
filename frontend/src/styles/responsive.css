@@ -2,13 +2,6 @@
   .user-sidebar {
     gap: 10px;
   }
-  .user-identity small {
-    font-size: 0.47rem;
-    letter-spacing: 0.06em;
-  }
-  .user-identity p {
-    font-size: 0.53rem;
-  }
   .user-avatar span {
     font-size: 1.1rem;
   }
@@ -188,6 +181,7 @@
     grid-column: 2;
     grid-row: 1;
     align-self: center;
+    margin-block-start: 0;
   }
   .user-avatar span {
     font-size: 1rem;
@@ -197,8 +191,8 @@
     bottom: 4px;
     width: 12px;
   }
-  .user-identity p {
-    font-size: 0.55rem;
+  .user-nickname {
+    font-size: clamp(1.15rem, 8cqi, 1.5rem);
   }
   .user-section-nav {
     grid-column: 1 / -1;

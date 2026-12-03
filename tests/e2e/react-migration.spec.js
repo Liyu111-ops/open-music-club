@@ -990,14 +990,24 @@ test('统一歌曲搜索合并分页，直接播放和加入歌单不覆盖真�
   await expect(panel).toHaveCount(0);
 });
 
-test('用户页拆分后创建、重命名取消与保存、删除确认及头像上传保持原行为', async ({ page }) => {
+test('用户页保留歌单和头像操作，支持原位编辑昵称并恢复键盘焦点', async ({ page }) => {
   await mockWorkspace(page);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   let lists = [];
   let profile = { id: 1, nickname: '隔离成员', avatarUrl: null };
   const writes = [];
-  await page.route('**/api/me/profile', (route) => route.fulfill({ json: { profile } }));
+  let nicknameWrites = 0;
+  await page.route('**/api/me/profile', (route) => {
+    const request = route.request();
+    if (request.method() === 'PATCH') {
+      expect(request.headers()['x-csrf-token']).toBe('isolated-csrf');
+      nicknameWrites++;
+      if (nicknameWrites === 1) return route.fulfill({ status: 403, json: {} });
+      profile = { ...profile, nickname: request.postDataJSON().nickname };
+    }
+    return route.fulfill({ json: { profile } });
+  });
   await page.route('**/api/me/playlists**', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -1066,11 +1076,32 @@ test('用户页拆分后创建、重命名取消与保存、删除确认及头�
     .locator('[data-user-avatar-file]')
     .setInputFiles({ name: 'avatar.png', mimeType: 'image/png', buffer: png });
   await expect(page.locator('[data-user-avatar-feedback]')).toContainText('头像已保存');
+  await expect(page.locator('[data-user-avatar-feedback]')).toHaveClass('sr-only');
   await expect(page.locator('[data-user-avatar-image]')).toHaveAttribute(
     'src',
     '/api/me/avatar?v=saved-avatar',
   );
   expect(avatarUploads).toBe(1);
+
+  const nickname = page.locator('[data-user-nickname]');
+  const nicknameInput = page.getByRole('textbox', { name: '昵称', exact: true });
+  await expect(nickname).toHaveText('隔离成员');
+  await nickname.click();
+  await expect(nicknameInput).toBeFocused();
+  await nicknameInput.fill('取消的昵称');
+  await nicknameInput.press('Escape');
+  await expect(nickname).toBeFocused();
+  expect(nicknameWrites).toBe(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await nickname.click();
+  await nicknameInput.fill('新的昵称');
+  await nicknameInput.press('Enter');
+  await expect(page.locator('.user-identity').getByRole('alert')).toContainText('安全校验失败');
+  await expect(nicknameInput).toHaveValue('新的昵称');
+  await page.getByRole('button', { name: '保存昵称' }).click();
+  await expect(nickname).toHaveText('新的昵称');
+  await expect(nickname).toBeFocused();
+  expect(nicknameWrites).toBe(2);
   expect(errors).toEqual([]);
 });
 

@@ -47,6 +47,36 @@ async function avatar(h, type = 'image/png', size = 1) {
   await h.flush();
 }
 
+it('昵称保存后的资料刷新保留新昵称和头像，迟到的旧资料不会覆盖它们', async () => {
+  await withReactHarness(async (h) => {
+    const avatarUrl = '/api/me/avatar?v=current-avatar';
+    const original = { ...profile, avatarUrl };
+    const old = deferred();
+    let calls = 0;
+    const ref = await mount(
+      h,
+      client({
+        profile: () => (++calls === 1 ? Promise.resolve(original) : old.promise),
+        saveNickname: async (nickname) => ({ ...original, nickname }),
+      }),
+    );
+    let refreshing;
+    await h.React.act(async () => {
+      refreshing = ref.current.refresh();
+    });
+    await h.click('[data-user-nickname]');
+    await h.input('[aria-label="昵称"]', '新昵称');
+    await h.submit('.user-nickname-edit');
+    await h.React.act(async () => {
+      old.resolve(original);
+      await refreshing;
+    });
+    assert.equal(h.require('[data-user-nickname]').textContent, '新昵称');
+    assert.equal(h.require('[data-user-avatar-image]').getAttribute('src'), avatarUrl);
+    assert.equal(h.document.activeElement, h.require('[data-user-nickname]'));
+  });
+});
+
 it('头像保存后，较早的资料刷新不能覆盖新头像和昵称', async () => {
   await withReactHarness(async (h) => {
     const old = deferred();
