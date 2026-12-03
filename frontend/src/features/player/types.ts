@@ -1,5 +1,6 @@
 import type { MouseEvent } from 'react';
 import type { PlayerState } from './player-core.ts';
+import type { PlaybackQuality } from '../../shared/playback-quality.ts';
 
 export type PlayerPreview = {
   title: string;
@@ -34,4 +35,5 @@ export interface PlayerDisplayActions {
   changeVolume(value: number): void;
   onPlayerQueueToggle(): void;
   onOpenRoom?(): void;
+  onChooseQuality(level: PlaybackQuality): void;
 }

@@ -197,6 +197,7 @@ export const PlayerView = forwardRef<PlayerViewHandle, PlayerViewProps>(
       changeVolume: queueActions.changeVolume,
       onPlayerQueueToggle: visibility.onPlayerQueueToggle,
       onOpenRoom: props.onOpenRoom,
+      onChooseQuality: (level) => void player.setQuality(level),
     };
 
     return (

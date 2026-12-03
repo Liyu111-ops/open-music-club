@@ -234,9 +234,6 @@ export const SettingsDialog = forwardRef<
               <option>单曲循环</option>
             </select>
           </SettingsRow>
-          <SettingsRow name="默认音质" description="音源实际可用性以上游返回为准">
-            <Pending />
-          </SettingsRow>
           <SettingsRow name="播放进度恢复" description="重新打开网站后的播放位置">
             <PreviewToggle label="播放进度恢复" />
           </SettingsRow>

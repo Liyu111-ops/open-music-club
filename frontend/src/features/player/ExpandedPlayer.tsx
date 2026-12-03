@@ -8,6 +8,7 @@ import { formatPlaybackTime as clock } from '../../shared/format.ts';
 import { currentLyricIndex, type LyricLine } from '../../player-lyrics.ts';
 import { AmbientAlbumBackground } from '../../shared/react/ambient/AmbientAlbumBackground.tsx';
 import { ExpandedPlayerControls } from './ExpandedPlayerControls.tsx';
+import { PlaybackQualityDialog } from './PlaybackQualityDialog.tsx';
 
 // 播放动作交回控制器，菜单的开关和焦点保留在展开播放器内。
 export function ExpandedPlayer({
@@ -63,20 +64,25 @@ export function ExpandedPlayer({
     changeVolume,
     onPlayerQueueToggle,
     onOpenRoom,
+    onChooseQuality,
   } = actions;
   const { expandedSectionRef, closeButtonRef, expandedQueueToggleRef, lyricScrollRef } = refs;
   const [moreOpen, setMoreOpen] = useState(false);
+  const [qualityOpen, setQualityOpen] = useState(false);
   const moreOptions = useRef<HTMLDivElement>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
   const moreMenuId = useId();
-  const showMore = expanded && !!onOpenRoom && moreOpen;
+  const showMore = expanded && moreOpen;
   useDismissOnOutsidePointer(
     showMore,
     (target) => moreOptions.current?.contains(target) ?? false,
     () => setMoreOpen(false),
   );
   useEffect(() => {
-    if (!expanded) setMoreOpen(false);
+    if (!expanded) {
+      setMoreOpen(false);
+      setQualityOpen(false);
+    }
   }, [expanded]);
   const closeMoreAndFocus = () => {
     setMoreOpen(false);
@@ -153,7 +159,6 @@ export function ExpandedPlayer({
                   aria-label="更多选项"
                   aria-expanded={showMore}
                   aria-controls={moreMenuId}
-                  disabled={!onOpenRoom}
                   onClick={(event) => {
                     setMoreOpen(!showMore);
                     event.currentTarget.focus({ preventScroll: true });
@@ -162,15 +167,27 @@ export function ExpandedPlayer({
                   <Icon name="more" filled />
                 </button>
                 <div id={moreMenuId} data-expanded-more-menu hidden={!showMore}>
+                  {onOpenRoom && (
+                    <button
+                      type="button"
+                      data-expanded-listening-room
+                      onClick={() => {
+                        closeMoreAndFocus();
+                        onOpenRoom();
+                      }}
+                    >
+                      一起听
+                    </button>
+                  )}
                   <button
                     type="button"
-                    data-expanded-listening-room
+                    data-expanded-quality
                     onClick={() => {
                       closeMoreAndFocus();
-                      onOpenRoom?.();
+                      setQualityOpen(true);
                     }}
                   >
-                    一起听
+                    音质
                   </button>
                 </div>
               </div>
@@ -246,6 +263,15 @@ export function ExpandedPlayer({
           </div>
         </section>
       </div>
+      <PlaybackQualityDialog
+        open={expanded && qualityOpen}
+        quality={state.quality}
+        onSelect={onChooseQuality}
+        onClose={() => setQualityOpen(false)}
+        onAfterClose={() => {
+          if (expanded) moreButton.current?.focus({ preventScroll: true });
+        }}
+      />
     </section>
   );
 }

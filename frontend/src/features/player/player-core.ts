@@ -2,6 +2,13 @@ import { createAudioAnalysis } from './audio-analysis';
 import { createState } from '../../shared/state.ts';
 import type { MusicItem } from '../../shared/music.ts';
 import type { MusicQueue } from '../queue/model.ts';
+import type { PlaybackQuality } from '../../shared/playback-quality.ts';
+import { waitForMetadata } from './media-source.ts';
+import {
+  createPlaybackQuality,
+  type PlaybackQualityState,
+  type PlaybackResolver,
+} from './playback-quality.ts';
 
 export type PlayerState = Readonly<{
   track: MusicItem | null;
@@ -11,6 +18,7 @@ export type PlayerState = Readonly<{
   duration: number;
   volume: number;
   error: string | null;
+  quality: PlaybackQualityState;
 }>;
 export type PlayerController = ReturnType<typeof createPlayerController>;
 
@@ -23,38 +31,10 @@ type RoomMode =
       onQueueChange?(tracks: readonly MusicItem[]): void;
     };
 
-function waitForMetadata(audio: HTMLAudioElement, signal: AbortSignal) {
-  if (audio.error) return Promise.reject(new Error('音频加载失败'));
-  if (audio.readyState >= 1 && Number.isFinite(audio.duration)) return Promise.resolve();
-  return new Promise<void>((resolve, reject) => {
-    const cleanup = () => {
-      audio.removeEventListener('loadedmetadata', loaded);
-      audio.removeEventListener('error', failed);
-      signal.removeEventListener('abort', aborted);
-    };
-    const loaded = () => {
-      cleanup();
-      resolve();
-    };
-    const failed = () => {
-      cleanup();
-      reject(new Error('音频加载失败'));
-    };
-    const aborted = () => {
-      cleanup();
-      reject(new DOMException('播放已取消', 'AbortError'));
-    };
-    audio.addEventListener('loadedmetadata', loaded, { once: true });
-    audio.addEventListener('error', failed, { once: true });
-    signal.addEventListener('abort', aborted, { once: true });
-    if (signal.aborted) aborted();
-  });
-}
-
 // 认证后的应用会话创建一次；页面只使用动作和状态，不持有音频元素。
 export function createPlayerController(options: {
   queue: MusicQueue;
-  resolveUrl: (track: MusicItem, signal: AbortSignal) => Promise<string>;
+  resolveUrl: PlaybackResolver;
   createAudio?: () => HTMLAudioElement;
   onPlayed?: (track: MusicItem) => void | Promise<void>;
 }) {
@@ -73,6 +53,7 @@ export function createPlayerController(options: {
   let room: RoomMode | null = null;
   let personalTrack: MusicItem | null = null;
   let seekTimer: ReturnType<typeof setTimeout> | undefined;
+  const quality = createPlaybackQuality(audio, options.resolveUrl, analysis.reset, () => update());
   const snapshot = (): PlayerState => ({
     track,
     restored,
@@ -81,6 +62,7 @@ export function createPlayerController(options: {
     duration: restored ? NaN : audio.duration,
     volume: audio.volume,
     error,
+    quality: quality.snapshot(),
   });
   const state = createState(snapshot());
   const update = () => {
@@ -90,6 +72,7 @@ export function createPlayerController(options: {
     request++;
     pending?.abort();
     pending = null;
+    quality.cancel();
   };
   const publish = () => {
     clearTimeout(seekTimer);
@@ -102,6 +85,7 @@ export function createPlayerController(options: {
     analysis.reset();
     audio.removeAttribute('src');
     track = null;
+    quality.rememberSource(null);
     restored = false;
     started = false;
     error = null;
@@ -130,21 +114,26 @@ export function createPlayerController(options: {
     const current = request,
       controller = new AbortController();
     pending = controller;
-    const url = await options.resolveUrl(next, controller.signal);
-    if (disposed || current !== request) return;
-    const preparationError = await prepared;
-    if (disposed || current !== request) return;
-    if (preparationError) throw preparationError;
-    audio.pause();
-    analysis.reset();
-    audio.src = url;
-    track = next;
-    restored = false;
-    started = false;
-    error = null;
-    update();
-    await startAudio(current, next);
-    if (!disposed && current === request) publish();
+    try {
+      const source = await quality.resolveSource(next, controller.signal);
+      if (disposed || current !== request) return;
+      const preparationError = await prepared;
+      if (disposed || current !== request) return;
+      if (preparationError) throw preparationError;
+      audio.pause();
+      analysis.reset();
+      audio.src = source.url;
+      track = next;
+      quality.rememberSource(next, source);
+      restored = false;
+      started = false;
+      error = null;
+      update();
+      await startAudio(current, next);
+      if (!disposed && current === request) publish();
+    } finally {
+      if (pending === controller) pending = null;
+    }
   }
   const next = async () => {
     if (room?.role === 'member') return;
@@ -175,36 +164,42 @@ export function createPlayerController(options: {
     const current = request;
     const controller = new AbortController();
     pending = controller;
-    if (!sameTrack) {
-      const url = await options.resolveUrl(nextTrack, controller.signal);
+    try {
+      if (!sameTrack) {
+        const source = await quality.resolveSource(nextTrack, controller.signal);
+        if (disposed || current !== request) return;
+        analysis.reset();
+        audio.preload = 'metadata';
+        audio.src = source.url;
+        track = nextTrack;
+        quality.rememberSource(nextTrack, source);
+        restored = false;
+        started = true;
+        error = null;
+        audio.load();
+        update();
+      }
+      await waitForMetadata(audio, controller.signal);
       if (disposed || current !== request) return;
-      analysis.reset();
-      audio.preload = 'metadata';
-      audio.src = url;
-      track = nextTrack;
-      restored = false;
-      started = true;
-      error = null;
-      audio.load();
-      update();
+      const position = Math.min(audio.duration, Math.max(0, targetSeconds()));
+      if (
+        Number.isFinite(position) &&
+        Math.abs(audio.currentTime - position) > (sameTrack && playing ? 0.4 : 0.025)
+      ) {
+        audio.currentTime = position;
+      }
+      if (playing && audio.paused) await audio.play();
+      if (!disposed && current === request) update();
+    } finally {
+      if (pending === controller) pending = null;
     }
-    await waitForMetadata(audio, controller.signal);
-    if (disposed || current !== request) return;
-    const position = Math.min(audio.duration, Math.max(0, targetSeconds()));
-    if (
-      Number.isFinite(position) &&
-      Math.abs(audio.currentTime - position) > (sameTrack && playing ? 0.4 : 0.025)
-    ) {
-      audio.currentTime = position;
-    }
-    if (playing && audio.paused) await audio.play();
-    if (!disposed && current === request) update();
   }
   const ended = () => {
     update();
     void next().catch(() => undefined);
   };
   const failed = () => {
+    if (quality.replacing()) return;
     audio.pause();
     error = '音频加载失败，请重新选择歌曲。';
     update();
@@ -257,13 +252,16 @@ export function createPlayerController(options: {
       update();
     },
     applyRoomPlayback,
+    setQuality(level: PlaybackQuality) {
+      if (!disposed) return quality.choose(level, !room && !pending && !restored ? track : null);
+    },
     play,
     next,
     previous,
     readAudioBands: analysis.read,
     resetAudioBands: analysis.reset,
     async toggle() {
-      if (disposed || !track || room?.role === 'member') return;
+      if (disposed || !track || room?.role === 'member' || quality.replacing()) return;
       if (restored) return play(track);
       if (audio.paused) {
         const current = request;
@@ -287,6 +285,7 @@ export function createPlayerController(options: {
       if (
         !disposed &&
         room?.role !== 'member' &&
+        !quality.replacing() &&
         track &&
         !restored &&
         Number.isFinite(audio.duration)

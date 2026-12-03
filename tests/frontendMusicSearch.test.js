@@ -108,20 +108,34 @@ describe('真实音乐搜索数据转换', () => {
   });
 
   it('歌曲播放地址按来源取得，并拒绝空 URL 与不可信域名', async () => {
-    const { resolvePlaybackUrl } = await import(frontendModule('services/music/search.ts'));
+    const { resolvePlaybackSource } = await import(frontendModule('services/music/search.ts'));
     const local = { kind: 'song', source: 'local', sourceId: '12' };
-    assert.equal(await resolvePlaybackUrl(local), '/api/local/music/12/stream');
-    const fetcher = async () => ({
+    assert.deepEqual(await resolvePlaybackSource(local), {
+      url: '/api/local/music/12/stream',
+      level: null,
+    });
+    const requests = [];
+    const fetcher = async (url) => ({
       ok: true,
       status: 200,
       async json() {
-        return { code: 200, data: [{ url: 'http://m801.music.126.net/song.mp3' }] };
+        requests.push(url);
+        return {
+          code: 200,
+          data: [{ url: 'http://m801.music.126.net/song.mp3', level: 'exhigh' }],
+        };
       },
     });
-    assert.equal(
-      await resolvePlaybackUrl({ kind: 'song', source: 'netease', sourceId: '11' }, fetcher),
-      'https://m801.music.126.net/song.mp3',
+    assert.deepEqual(
+      await resolvePlaybackSource(
+        { kind: 'song', source: 'netease', sourceId: '11' },
+        fetcher,
+        undefined,
+        'lossless',
+      ),
+      { url: 'https://m801.music.126.net/song.mp3', level: 'exhigh' },
     );
+    assert.deepEqual(requests, ['/api/netease/song/url/v1?id=11&level=lossless']);
     const empty = async () => ({
       ok: true,
       status: 200,
@@ -130,7 +144,7 @@ describe('真实音乐搜索数据转换', () => {
       },
     });
     await assert.rejects(
-      () => resolvePlaybackUrl({ kind: 'song', source: 'netease', sourceId: '11' }, empty),
+      () => resolvePlaybackSource({ kind: 'song', source: 'netease', sourceId: '11' }, empty),
       /暂不可播放/,
     );
     const unsafe = async () => ({
@@ -141,7 +155,7 @@ describe('真实音乐搜索数据转换', () => {
       },
     });
     await assert.rejects(
-      () => resolvePlaybackUrl({ kind: 'song', source: 'netease', sourceId: '11' }, unsafe),
+      () => resolvePlaybackSource({ kind: 'song', source: 'netease', sourceId: '11' }, unsafe),
       /暂不可播放/,
     );
   });
