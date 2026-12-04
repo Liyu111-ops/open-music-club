@@ -1,6 +1,7 @@
 const { test, expect } = require('./business-test');
 const { mockWorkspace } = require('./workspace-fixture');
 
+// 视觉组单独验收弹窗过渡与减少动态效果。
 test('共享弹窗与遮罩成对进退场，关闭后还原焦点并遵循减少动态效果', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: /点击进入/ }).click();

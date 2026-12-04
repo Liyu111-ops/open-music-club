@@ -429,7 +429,10 @@ describe('三维专辑档案 UI', () => {
         h.require(`[data-player-${selector}]`);
       assert.equal(h.require('[data-queue-count]').textContent, '00');
       assert.match(h.require('[data-global-player]').textContent, /NETEASE/);
-      assert.match(h.require('[data-global-player]').textContent, /GOOD MUSIC/);
+      assert.match(
+        h.require('[data-player-open-compact]').getAttribute('aria-label'),
+        /^展开播放器与歌词：.+$/,
+      );
       assert.doesNotMatch(h.require('[data-global-player]').textContent, /PLAYER \/ STANDBY/);
     });
   });
