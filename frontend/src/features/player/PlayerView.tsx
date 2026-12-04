@@ -32,8 +32,11 @@ export interface PlayerViewProps {
   personalLibrary: ReturnType<typeof createPersonalLibraryClient>;
   selectedAlbum: PlayerPreview;
   defaultTrack: SearchItem;
+  keepPlayerVisible?: boolean;
   onExpandedChanged(open: boolean): void;
   collectionChanged(): void;
+  onOpenRoom?(): void;
+  onPersonalQueueReady?(): void;
   root: RefObject<HTMLElement | null>;
 }
 
@@ -84,7 +87,11 @@ export const PlayerView = forwardRef<PlayerViewHandle, PlayerViewProps>(
     const animationRef = useRef<QueueAddFlightsHandle | null>(null);
     const onAdded = useCallback(() => animationRef.current?.added(), []);
     const collection = usePlayerCollection({ personalLibrary, disposedRef, collectionChangedRef });
-    const visibility = usePlayerVisibility({ animationRef, onExpandedChangedRef });
+    const visibility = usePlayerVisibility({
+      animationRef,
+      onExpandedChangedRef,
+      keepVisible: props.keepPlayerVisible,
+    });
     const { queueOpen, expanded, playerVisible } = visibility;
     const queueActions = usePlayerQueue({
       queue,
@@ -96,16 +103,17 @@ export const PlayerView = forwardRef<PlayerViewHandle, PlayerViewProps>(
       collectionNotice: collection.collectionNotice,
       setQueueOpen: visibility.setQueueOpen,
       onAdded,
+      onPersonalQueueReady: props.onPersonalQueueReady,
       createPersistence: createQueuePersistence,
     });
     const likes = usePlayerLikes({
       personalLibrary,
-      queue,
+      queue: queueActions.activeQueue,
       stateRef,
       collectionChangedRef,
       disposedRef,
       collectionNotice: collection.collectionNotice,
-      queueOpen,
+      queueOpen: queueOpen && !queueActions.following,
       queryVersion: queueActions.queueVersion,
     });
     const { liked, likePending, pendingLikes } = likes;
@@ -160,14 +168,22 @@ export const PlayerView = forwardRef<PlayerViewHandle, PlayerViewProps>(
       state,
       expanded,
       playerVisible,
-      queueOpen,
+      queueOpen: queueOpen && !queueActions.following,
+      following: queueActions.following,
       liked,
       playerLikeDisabled:
         !activeTrack || likePending || (activeTrack ? pendingLikes.has(activeTrack.key) : false),
-      previousDisabled: !activeTrack || !queue.previous(activeTrack.key),
-      nextDisabled: !activeTrack || !queue.next(activeTrack.key),
+      previousDisabled:
+        queueActions.following ||
+        !activeTrack ||
+        !queueActions.activeQueue.previous(activeTrack.key),
+      nextDisabled:
+        queueActions.following || !activeTrack || !queueActions.activeQueue.next(activeTrack.key),
       volumeValue: Number.isFinite(state.volume) ? Math.min(1, Math.max(0, state.volume)) : 0,
-      queueCount: String(queue.items.length).padStart(2, '0'),
+      queueCount: String(queueActions.following ? 0 : queueActions.queueSnapshot.length).padStart(
+        2,
+        '0',
+      ),
     };
     const actions: PlayerDisplayActions = {
       onFooterClick: visibility.onFooterClick,
@@ -180,6 +196,8 @@ export const PlayerView = forwardRef<PlayerViewHandle, PlayerViewProps>(
       seek: player.seek,
       changeVolume: queueActions.changeVolume,
       onPlayerQueueToggle: visibility.onPlayerQueueToggle,
+      onOpenRoom: props.onOpenRoom,
+      onChooseQuality: (level) => void player.setQuality(level),
     };
 
     return (
@@ -218,7 +236,7 @@ export const PlayerView = forwardRef<PlayerViewHandle, PlayerViewProps>(
         />
         <QueuePanel
           ref={visibility.queuePanelRef}
-          open={queueOpen}
+          open={queueOpen && !queueActions.following}
           immersive={expanded}
           items={queueActions.queueSnapshot}
           activeKey={activeTrack?.key}

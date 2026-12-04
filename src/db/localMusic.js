@@ -9,7 +9,7 @@ function findMusicById(database, id) {
     .prepare(
       `SELECT uploaded_music.*, users.nickname AS uploader_nickname
        FROM uploaded_music
-       JOIN users ON users.id = uploaded_music.uploader_id
+       LEFT JOIN users ON users.id = uploaded_music.uploader_id
        WHERE uploaded_music.id = ?`,
     )
     .get(id);
@@ -20,7 +20,7 @@ function listMusic(database) {
     .prepare(
       `SELECT uploaded_music.*, users.nickname AS uploader_nickname
        FROM uploaded_music
-       JOIN users ON users.id = uploaded_music.uploader_id
+       LEFT JOIN users ON users.id = uploaded_music.uploader_id
        ORDER BY uploaded_music.created_at DESC, uploaded_music.id DESC`,
     )
     .all();
@@ -104,10 +104,13 @@ function toTrack(music) {
     mimeType: music.mime_type,
     fileSize: music.file_size,
     downloadCount: music.download_count,
-    uploadedBy: {
-      id: music.uploader_id,
-      nickname: music.uploader_nickname,
-    },
+    uploadedBy:
+      music.uploader_id === null
+        ? null
+        : {
+            id: music.uploader_id,
+            nickname: music.uploader_nickname,
+          },
     createdAt: toIsoTimestamp(music.created_at),
   };
 }

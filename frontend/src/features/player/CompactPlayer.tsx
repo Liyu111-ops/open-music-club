@@ -27,6 +27,7 @@ export function CompactPlayer({
     expanded,
     playerVisible,
     queueOpen,
+    following,
     liked,
     playerLikeDisabled,
     previousDisabled,
@@ -117,7 +118,7 @@ export function CompactPlayer({
           type="button"
           data-player-progress-bar
           aria-label="播放进度"
-          disabled={!activeTrack || !Number.isFinite(state.duration)}
+          disabled={following || !activeTrack || !Number.isFinite(state.duration)}
           onClick={seekToPointer}
         >
           <i style={{ width: progressPercent }} />
@@ -140,6 +141,7 @@ export function CompactPlayer({
           className="player-main-control"
           data-player-toggle
           aria-label={activeTrack && !state.paused ? '暂停' : '播放'}
+          disabled={following}
           onClick={togglePlayback}
         >
           <Icon name={activeTrack && !state.paused ? 'pause' : 'play'} />
@@ -165,17 +167,13 @@ export function CompactPlayer({
         data-player-queue-toggle
         aria-expanded={queueOpen}
         aria-controls="player-queue-panel"
+        disabled={following}
         onClick={onPlayerQueueToggle}
       >
         <Icon name="queue" />
         <span data-queue-count>{queueCount}</span>
       </button>
       <div className="player-tail">
-        <p>
-          GOOD MUSIC
-          <br />
-          FOR A BRIGHTER TOMORROW.
-        </p>
         <button
           ref={openButtonRef}
           type="button"

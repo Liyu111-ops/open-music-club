@@ -59,10 +59,11 @@ it('受控导航等待外部路由更新，历史切页也登记访问且关闭�
   });
 });
 
-it('档案键盘保留加载、设置、展开播放器、详情和输入区域的优先级，并在卸载时清理监听', async () => {
+it('工作区键盘先进入导航，档案墙才消费方向键和回车，Escape 按层级返回', async () => {
   await withReactHarness(async (h) => {
     const { useArchiveKeyboard } =
       await import('../frontend/src/app/hooks/use-archive-keyboard.ts');
+    h.window.HTMLElement.prototype.getClientRects = () => [{ width: 40, height: 24 }];
     const calls = [];
     const scene = { entryPhase: 'ready' };
     const playerView = {
@@ -85,6 +86,7 @@ it('档案键盘保留加载、设置、展开播放器、详情和输入区域�
     function Probe({ page = 'archive' }) {
       useArchiveKeyboard({
         page,
+        route: page,
         scene,
         playerView,
         library,
@@ -108,10 +110,16 @@ it('档案键盘保留加载、设置、展开播放器、详情和输入区域�
           },
         }),
         h.React.createElement(
-          'button',
-          { 'data-nav': 'search', onClick: () => calls.push(['search']) },
-          '搜索',
+          'nav',
+          { 'data-archive-navigation': true },
+          h.React.createElement('button', { 'data-nav': 'library' }, '音乐库'),
+          h.React.createElement(
+            'button',
+            { 'data-nav': 'search', onClick: () => calls.push(['search']) },
+            '搜索',
+          ),
         ),
+        h.React.createElement('section', { 'data-wave-field': true, tabIndex: 0 }),
       );
     }
     const render = (page = 'archive') =>
@@ -125,6 +133,10 @@ it('档案键盘保留加载、设置、展开播放器、详情和输入区域�
       return event;
     };
     await render();
+    await key('ArrowRight');
+    assert.equal(h.document.activeElement, h.require('[data-nav="library"]'));
+    await key('ArrowDown');
+    assert.equal(h.document.activeElement, h.require('[data-wave-field]'));
     await key('ArrowRight');
     await key('Enter');
     assert.deepEqual(calls.splice(0), [['navigate', 'lane', 1], ['open']]);
@@ -147,9 +159,12 @@ it('档案键盘保留加载、设置、展开播放器、详情和输入区域�
     await key('Escape');
     assert.deepEqual(calls.splice(0), [['close']]);
     library.current.mode = 'archive';
+    await key('Escape');
+    assert.equal(h.document.activeElement, h.require('[data-nav="library"]'));
     await key('/');
     assert.equal(h.document.activeElement, inputRef.current);
     inputRef.current.disabled = true;
+    h.require('[data-nav="library"]').focus();
     await key('/');
     assert.deepEqual(calls.splice(0), [['search']]);
     inputRef.current.disabled = false;
@@ -172,6 +187,22 @@ it('档案键盘保留加载、设置、展开播放器、详情和输入区域�
     await key('Escape');
     assert.deepEqual(calls, []);
   });
+});
+
+it('方向焦点优先选择同列的相邻行，跳过反向控件并允许跨列', async () => {
+  const { nextControl } = await import('../frontend/src/app/keyboard-focus.ts');
+  const rect = (left, top) => ({ left, top, right: left + 32, bottom: top + 32 });
+  const origin = rect(50, 100);
+  const items = [
+    { item: '上方', rect: rect(50, 58) },
+    { item: '右侧', rect: rect(98, 100) },
+    { item: '右下方', rect: rect(85, 118) },
+    { item: '同列下一行', rect: rect(50, 148) },
+  ];
+  assert.equal(nextControl(origin, items, 'ArrowDown'), '同列下一行');
+  assert.equal(nextControl(origin, items, 'ArrowUp'), '上方');
+  assert.equal(nextControl(origin, items, 'ArrowRight'), '右侧');
+  assert.equal(nextControl(origin, items, 'ArrowLeft'), undefined);
 });
 
 it('GooeySearch 向外暴露真实输入 ref，关闭和卸载会清空，重新打开指向新输入', async () => {

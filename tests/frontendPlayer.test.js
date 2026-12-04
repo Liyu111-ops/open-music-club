@@ -92,7 +92,7 @@ async function setupPlayer(harness, tracks = []) {
 
 async function renderPlayer(
   harness,
-  { player, queue, personalLibrary, defaultTrack, strict = false },
+  { player, queue, personalLibrary, defaultTrack, onOpenRoom, strict = false },
 ) {
   const { PlayerView } = await load('features/player/PlayerView.tsx');
   const view = harness.React.createRef();
@@ -113,6 +113,7 @@ async function renderPlayer(
     },
     defaultTrack: defaultTrack || song(99),
     onExpandedChanged: (open) => expanded.push(open),
+    onOpenRoom,
     collectionChanged: () => collection.push(1),
     root,
   });
@@ -645,11 +646,12 @@ describe('底部播放器与歌词画面（真实 React 组件）', () => {
   });
 });
 
-it('展开页爱心复用真实收藏并同步底栏，静态更多不请求，也不创建第二个Audio', async () => {
+it('展开页爱心同步底栏，更多菜单打开房间且不改变收藏或音频', async () => {
   await withPlayerHarness(async (h) => {
     const track = song(21);
     const { player, queue, audio, created } = await setupPlayer(h, [track]);
     const writes = [];
+    let roomOpens = 0;
     let liked = false;
     const personalLibrary = stubPersonalLibrary({
       isLiked: async () => liked,
@@ -659,7 +661,13 @@ it('展开页爱心复用真实收藏并同步底栏，静态更多不请求，�
       },
     });
     await player.play(track);
-    await renderPlayer(h, { player, queue, personalLibrary, defaultTrack: track });
+    await renderPlayer(h, {
+      player,
+      queue,
+      personalLibrary,
+      defaultTrack: track,
+      onOpenRoom: () => roomOpens++,
+    });
     try {
       await h.click('[data-player-open]');
       assert.equal(h.require('[data-album-ambient]').getAttribute('data-visible'), 'true');
@@ -671,14 +679,141 @@ it('展开页爱心复用真实收藏并同步底栏，静态更多不请求，�
       );
       assert.deepEqual(writes, [['local:21', true]]);
       assert.equal(h.require('[data-player-like]').getAttribute('aria-pressed'), 'true');
-      assert.equal(h.require('[data-expanded-more]').disabled, true);
-      await h.React.act(async () => h.require('[data-expanded-more]').click());
+      const more = h.require('[data-expanded-more]');
+      const options = h.require('[data-expanded-more-menu]');
+      assert.equal(more.disabled, false);
+      assert.equal(options.hidden, true);
+      await h.click('[data-expanded-more]');
+      assert.equal(more.getAttribute('aria-expanded'), 'true');
+      assert.equal(options.hidden, false);
+      assert.equal(roomOpens, 0);
+      await h.click('[data-expanded-listening-room]');
+      assert.equal(roomOpens, 1);
+      assert.equal(options.hidden, true);
+      assert.equal(h.document.activeElement, more);
       assert.equal(writes.length, 1);
       assert.equal(created(), 1);
       assert.equal(audio.src, source);
       assert.equal(audio.paused, false);
       await h.click('[data-player-close]');
       assert.equal(h.require('[data-album-ambient]').getAttribute('data-visible'), 'false');
+    } finally {
+      player.destroy();
+    }
+  });
+});
+
+it('切换音质共用 Audio 和进度，失败后保留原音源，默认偏好在下一首生效', async () => {
+  await withPlayerHarness(async (h) => {
+    const { MusicQueue } = await load('features/queue/model.ts');
+    const { createPlayerController } = await load('features/player/player-core.ts');
+    const audio = createFakeAudio(h);
+    audio.readyState = 1;
+    audio.duration = 60;
+    const loadMedia = audio.load.bind(audio);
+    audio.load = () => {
+      loadMedia();
+      audio.error = audio.src.endsWith('jymaster') ? new Error('测试音源异常') : null;
+    };
+    const reports = [];
+    const requests = [];
+    const first = song(31, 'netease');
+    const second = song(32, 'netease');
+    const local = song(33);
+    const queue = new MusicQueue();
+    queue.restore([first, second, local]);
+    const options = {
+      queue,
+      createAudio: () => audio,
+      onPlayed: (track) => reports.push(track.key),
+      resolveUrl: async (track, _signal, level) => {
+        requests.push([track.key, level]);
+        if (track.source === 'local') return { url: '/media/local', level: null };
+        return {
+          url: `/media/${track.sourceId}/${level}`,
+          level: level === 'hires' ? 'exhigh' : level,
+        };
+      },
+    };
+    const player = createPlayerController(options);
+    try {
+      await player.play(first);
+      await player.toggle();
+      player.seek(0.4);
+      await player.setQuality('lossless');
+      assert.equal(audio.src, '/media/31/lossless');
+      assert.equal(player.get().currentTime, 24);
+      assert.equal(player.get().paused, true);
+      assert.equal(player.get().quality.actual, 'lossless');
+      assert.deepEqual(reports, [first.key]);
+      await player.toggle();
+      await player.setQuality('jymaster');
+      assert.equal(audio.src, '/media/31/lossless');
+      assert.equal(player.get().currentTime, 24);
+      assert.equal(player.get().paused, false);
+      assert.match(player.get().quality.notice, /切换失败/);
+      await player.setQuality('hires');
+      assert.equal(audio.src, '/media/31/lossless');
+      assert.match(player.get().quality.notice, /仍使用原音质/);
+      await player.next();
+      assert.deepEqual(requests.at(-1), [second.key, 'hires']);
+      assert.equal(player.get().quality.actual, 'exhigh');
+      assert.match(player.get().quality.notice, /网易云返回了极高/);
+      await player.next();
+      assert.equal(audio.src, '/media/local');
+      await player.setQuality('sky');
+      assert.equal(audio.src, '/media/local');
+      assert.deepEqual(reports, [first.key, second.key, local.key]);
+    } finally {
+      player.destroy();
+    }
+    const reopened = createPlayerController(options);
+    try {
+      assert.equal(reopened.get().quality.preferred, 'sky');
+    } finally {
+      reopened.destroy();
+    }
+  });
+});
+
+it('切歌使旧取址结果失效，一起听中的音质偏好在下一首生效且不广播换档', async () => {
+  await withPlayerHarness(async (h) => {
+    const { MusicQueue } = await load('features/queue/model.ts');
+    const { createPlayerController } = await load('features/player/player-core.ts');
+    const first = song(51, 'netease');
+    const second = song(52, 'netease');
+    const audio = createFakeAudio(h);
+    let late;
+    const messages = [];
+    const queue = new MusicQueue();
+    queue.restore([first, second]);
+    const player = createPlayerController({
+      queue,
+      createAudio: () => audio,
+      resolveUrl: (track, signal, level) => {
+        if (track === first && level === 'lossless') {
+          return new Promise((resolve) => {
+            late = { resolve, signal };
+          });
+        }
+        return Promise.resolve({ url: `/media/${track.sourceId}/${level}`, level });
+      },
+    });
+    try {
+      await player.play(first);
+      const choosing = player.setQuality('lossless');
+      await player.next();
+      assert.equal(late.signal.aborted, true);
+      late.resolve({ url: '/media/51/lossless', level: 'lossless' });
+      await choosing;
+      assert.equal(audio.src, '/media/52/lossless');
+      player.enterRoom({ role: 'host', queue, onPlayback: (state) => messages.push(state) });
+      await player.setQuality('exhigh');
+      assert.equal(audio.src, '/media/52/lossless');
+      assert.deepEqual(messages, []);
+      await player.previous();
+      assert.equal(audio.src, '/media/51/exhigh');
+      assert.equal(messages.length, 1);
     } finally {
       player.destroy();
     }

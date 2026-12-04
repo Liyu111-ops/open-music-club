@@ -1,5 +1,6 @@
 import type { MouseEvent } from 'react';
 import type { PlayerState } from './player-core.ts';
+import type { PlaybackQuality } from '../../shared/playback-quality.ts';
 
 export type PlayerPreview = {
   title: string;
@@ -13,6 +14,7 @@ export interface PlayerDisplay {
   expanded: boolean;
   playerVisible: boolean;
   queueOpen: boolean;
+  following?: boolean;
   liked: boolean;
   playerLikeDisabled: boolean;
   previousDisabled: boolean;
@@ -32,4 +34,6 @@ export interface PlayerDisplayActions {
   seek(fraction: number): void;
   changeVolume(value: number): void;
   onPlayerQueueToggle(): void;
+  onOpenRoom?(): void;
+  onChooseQuality(level: PlaybackQuality): void;
 }

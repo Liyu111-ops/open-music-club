@@ -3,10 +3,40 @@
   pointer-events: none;
 }
 
+:root {
+  --keyboard-focus-color: color-mix(in srgb, var(--amber) 70%, var(--ink));
+  --keyboard-focus-fill: color-mix(in srgb, var(--amber) 16%, var(--paper));
+}
+
+:focus-visible {
+  outline: none;
+}
+
+:is(a[href], summary, [tabindex]:not(button, input, textarea, select)):focus-visible {
+  color: var(--keyboard-focus-color);
+}
+
+:is(
+  input:not([type='range'], [type='checkbox'], [type='radio'], [type='file']),
+  textarea,
+  select
+):focus-visible {
+  border-color: var(--keyboard-focus-color);
+  background-color: var(--keyboard-focus-fill);
+}
+
+label:has(:is(input[type='checkbox'], input[type='radio']):focus-visible) {
+  color: var(--keyboard-focus-color);
+  background-color: var(--keyboard-focus-fill);
+}
+
 /* 所有页面共用悬停和键盘聚焦反馈，不改变禁用按钮。 */
 body button:not(:disabled):not([aria-disabled='true']):is(:hover, :focus-visible) {
   color: var(--button-hover-color, var(--amber));
   border-color: currentColor;
+}
+body button:not(:disabled):not([aria-disabled='true']):focus-visible {
+  color: var(--button-hover-color, var(--keyboard-focus-color));
 }
 button:has([data-ui-icon='close']),
 button:has([data-ui-icon='trash']) {

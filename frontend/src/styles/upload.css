@@ -20,7 +20,6 @@
 }
 .user-upload-heading h2 {
   font-size: clamp(1.35rem, 4cqw, 1.9rem);
-  outline-offset: 3px;
 }
 .user-upload-layout {
   display: grid;
@@ -339,7 +338,7 @@
 }
 .upload-fields input:focus {
   border-color: var(--color-accent-18);
-  box-shadow: inset 3px 0 var(--color-shadow-11);
+  background-color: var(--keyboard-focus-fill);
 }
 .upload-fields input::placeholder {
   color: var(--color-text-64);

@@ -19,14 +19,15 @@ async function withAssets(run) {
     const scene = new THREE.Scene();
     let disposed = false,
       loaded = false,
-      updates = 0;
+      updates = 0,
+      anisotropy = 16;
     const assets = (() => {
       const previous = Object.getOwnPropertyDescriptor(globalThis, 'Image');
       Object.defineProperty(globalThis, 'Image', { configurable: true, value: h.window.Image });
       try {
         return new ArchiveSceneAssets({
           scene,
-          renderer: () => ({ capabilities: { getMaxAnisotropy: () => 1 } }),
+          textureAnisotropy: () => anisotropy,
           isDisposed: () => disposed,
           isLoaded: () => loaded,
           markLoaded: () => {
@@ -54,6 +55,9 @@ async function withAssets(run) {
         scene,
         GLTFLoader,
         covers,
+        setAnisotropy: (value) => {
+          anisotropy = value;
+        },
         setLoaded: (value) => {
           loaded = value;
         },
@@ -233,8 +237,10 @@ it('远程封面成功时同步阵列和选中封面，失败时保留占位，�
     ctx.setLoaded(true);
     try {
       assets.startCoverLoading();
+      ctx.setAnisotropy(4);
       await ctx.h.until(() => ctx.updates === 1, '成功封面应通知场景更新');
       assert.notEqual(assets.coverTextures[0], fallback);
+      assert.equal(assets.coverTextures[0].anisotropy, 4, '封面套用返回时的纹理采样设置');
       assert.equal(assets.coverInstances[0].material.map, assets.coverTextures[0]);
       assert.equal(assets.selectedCover.material.map, assets.coverTextures[0]);
       assert.equal(assets.coverTextures[1], fallback);

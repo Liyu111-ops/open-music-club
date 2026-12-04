@@ -1,16 +1,9 @@
-import SquishSwitch from '../../shared/react/react-bits/SquishSwitch';
-import {
-  forwardRef,
-  useEffect,
-  useImperativeHandle,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Modal } from '../../shared/react/ui.tsx';
-import { useReducedMotion } from '../../shared/react/hooks.ts';
 import { getThemeState, setThemePreference, subscribeTheme } from '../../shared/theme.ts';
 import { NeteaseAccountPanel } from './NeteaseAccountPanel.tsx';
+import { AccountClosureSettings } from './AccountClosureDialog.tsx';
+import { PreviewToggle, SettingsRow, SettingsSwitch } from './SettingsControls.tsx';
 import { PasswordForm } from '../auth/PasswordForm.tsx';
 import { TwoFactorPanel } from '../auth/TwoFactorPanel.tsx';
 
@@ -28,41 +21,8 @@ export interface SettingsDialogHandle {
   close(): void;
 }
 
-function SettingsRow({
-  name,
-  description,
-  children,
-}: {
-  name: string;
-  description: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="settings-row">
-      <div>
-        <b>{name}</b>
-        <p>{description}</p>
-      </div>
-      <div className="settings-control">{children}</div>
-    </div>
-  );
-}
 function Pending() {
   return <span className="settings-pending">未接入</span>;
-}
-function PreviewToggle({ label }: { label: string }) {
-  return (
-    <button
-      type="button"
-      className="settings-switch"
-      role="switch"
-      aria-label={label}
-      aria-checked={false}
-      disabled
-    >
-      <span />
-    </button>
-  );
 }
 
 export const SettingsDialog = forwardRef<
@@ -71,12 +31,29 @@ export const SettingsDialog = forwardRef<
     role?: 'admin' | 'user';
     playbackMotion?: boolean;
     onPlaybackMotionChange?: (enabled: boolean) => void;
+    lowArchiveQuality?: boolean;
+    onLowArchiveQualityChange?: (enabled: boolean) => void;
+    keepPlayerVisible?: boolean;
+    onKeepPlayerVisibleChange?: (enabled: boolean) => void;
     logout?: () => Promise<void>;
+    onAccountClosed?: () => void;
     onOpen: () => void;
     onClose: () => void;
   }
 >(function SettingsDialog(
-  { role = 'user', logout, onOpen, onClose, playbackMotion = true, onPlaybackMotionChange },
+  {
+    role = 'user',
+    logout,
+    onAccountClosed,
+    onOpen,
+    onClose,
+    playbackMotion = true,
+    onPlaybackMotionChange,
+    lowArchiveQuality = false,
+    onLowArchiveQualityChange,
+    keepPlayerVisible = false,
+    onKeepPlayerVisibleChange,
+  },
   ref,
 ) {
   const [open, setOpen] = useState(false);
@@ -84,19 +61,15 @@ export const SettingsDialog = forwardRef<
   const [neteaseOpen, setNeteaseOpen] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
   const [factor, setFactor] = useState(false);
-  const [closing, setClosing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
   const [theme, setTheme] = useState(getThemeState);
-  const reduced = useReducedMotion();
   const openRef = useRef(false);
   const busyRef = useRef(false);
   const closingRef = useRef(false);
   const mounted = useRef(false);
-  const timer = useRef(0);
   const generation = useRef(0);
   const opener = useRef<HTMLElement | null>(null);
-  const restoreFocus = useRef(false);
   const callbacks = useRef({ logout, onOpen, onClose });
   callbacks.current = { logout, onOpen, onClose };
 
@@ -106,16 +79,9 @@ export const SettingsDialog = forwardRef<
     return () => {
       mounted.current = false;
       generation.current++;
-      window.clearTimeout(timer.current);
       unsubscribe();
     };
   }, []);
-  useEffect(() => {
-    if (!open && restoreFocus.current) {
-      restoreFocus.current = false;
-      opener.current?.focus();
-    }
-  }, [open]);
   const reportBusy = (value: boolean) => {
     if (!mounted.current) return;
     busyRef.current = value;
@@ -124,23 +90,17 @@ export const SettingsDialog = forwardRef<
   const close = () => {
     if (!openRef.current || closingRef.current || busyRef.current) return;
     closingRef.current = true;
-    setClosing(true);
-    const id = generation.current;
-    timer.current = window.setTimeout(
-      () => {
-        if (!mounted.current || id !== generation.current) return;
-        openRef.current = false;
-        closingRef.current = false;
-        setOpen(false);
-        setClosing(false);
-        setFactor(false);
-        setChangingPassword(false);
-        setNeteaseOpen(false);
-        callbacks.current.onClose();
-        restoreFocus.current = true;
-      },
-      reduced ? 0 : 180,
-    );
+    setOpen(false);
+  };
+  const finishClose = () => {
+    if (!mounted.current || !closingRef.current) return;
+    openRef.current = false;
+    closingRef.current = false;
+    setFactor(false);
+    setChangingPassword(false);
+    setNeteaseOpen(false);
+    callbacks.current.onClose();
+    opener.current?.focus();
   };
   useImperativeHandle(ref, () => ({
     get open() {
@@ -222,8 +182,12 @@ export const SettingsDialog = forwardRef<
           <SettingsRow name="减少动态效果" description="简化界面过渡和三维动态">
             <PreviewToggle label="减少动态效果" />
           </SettingsRow>
-          <SettingsRow name="播放器常驻显示" description="仅展示，保留原有播放器设置">
-            <PreviewToggle label="播放器常驻显示" />
+          <SettingsRow name="播放器常驻显示" description="开启后底部播放栏保持显示">
+            <SettingsSwitch
+              label="播放器常驻显示"
+              checked={keepPlayerVisible}
+              onChange={onKeepPlayerVisibleChange}
+            />
           </SettingsRow>
           <SettingsRow name="歌词字号" description="展开播放器中的歌词文字大小">
             <select aria-label="歌词字号" disabled>
@@ -232,25 +196,21 @@ export const SettingsDialog = forwardRef<
               <option>大</option>
             </select>
           </SettingsRow>
-          <SettingsRow name="三维档案墙画质" description="画质与设备性能之间的选择">
-            <select aria-label="三维档案墙画质" disabled>
-              <option>原始</option>
-              <option>流畅</option>
-              <option>高清</option>
-            </select>
+          <SettingsRow
+            name="降低三维档案墙画质"
+            description="关闭时使用原始画质，开启后使用流畅画质"
+          >
+            <SettingsSwitch
+              label="降低三维档案墙画质"
+              checked={lowArchiveQuality}
+              onChange={onLowArchiveQualityChange}
+            />
           </SettingsRow>
           <SettingsRow name="播放动效" description="专辑档案随音乐起伏；关闭可减少性能开销">
-            <SquishSwitch
+            <SettingsSwitch
+              label="播放动效"
               checked={playbackMotion}
               onChange={onPlaybackMotionChange}
-              ariaLabel="播放动效"
-              width={64}
-              height={32}
-              radius={16}
-              trackColor="var(--hairline)"
-              trackOnColor="var(--amber)"
-              thumbColor="var(--paper)"
-              thumbOnColor="var(--paper)"
             />
           </SettingsRow>
         </>
@@ -276,9 +236,6 @@ export const SettingsDialog = forwardRef<
               <option>随机播放</option>
               <option>单曲循环</option>
             </select>
-          </SettingsRow>
-          <SettingsRow name="默认音质" description="音源实际可用性以上游返回为准">
-            <Pending />
           </SettingsRow>
           <SettingsRow name="播放进度恢复" description="重新打开网站后的播放位置">
             <PreviewToggle label="播放进度恢复" />
@@ -329,6 +286,14 @@ export const SettingsDialog = forwardRef<
               退出登录
             </button>
           </SettingsRow>
+          {onAccountClosed && (
+            <AccountClosureSettings
+              administrator={role === 'admin'}
+              settingsOpen={open}
+              onBusyChange={reportBusy}
+              onComplete={onAccountClosed}
+            />
+          )}
         </>
       );
     if (category === 'upload')
@@ -353,7 +318,7 @@ export const SettingsDialog = forwardRef<
         {heading('数据与关于')}
         <SettingsRow
           name="恢复默认设置"
-          description="主题与播放动效偏好保存在当前浏览器；其他设置暂未接入"
+          description="主题、底栏常驻、三维档案墙画质与播放动效偏好保存在当前浏览器"
         >
           <button type="button" disabled>
             恢复默认
@@ -382,9 +347,10 @@ export const SettingsDialog = forwardRef<
     <Modal
       open={open}
       onClose={close}
-      busy={busy || closing}
+      onAfterClose={finishClose}
+      busy={busy}
       closeButton={{ label: '关闭设置', marker: 'data-settings-close' }}
-      className={`settings-dialog${closing ? ' is-closing' : ''}`}
+      className="settings-dialog"
       data-settings-dialog
       aria-labelledby="settings-title"
     >
@@ -400,7 +366,7 @@ export const SettingsDialog = forwardRef<
                 type="button"
                 data-settings-category={id}
                 aria-current={category === id ? 'page' : 'false'}
-                disabled={busy || closing}
+                disabled={busy}
                 onClick={() => {
                   setCategory(id);
                   setFactor(false);

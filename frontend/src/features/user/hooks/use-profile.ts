@@ -13,11 +13,11 @@ export function validateAvatarFile(file: Pick<File, 'type' | 'size'>): string | 
 export function useProfile(api: PersonalLibraryClient, unmountedRef: RefObject<boolean>) {
   const profileRef = useRef<UserProfile | null>(null);
   const revisionRef = useRef(0);
-  const avatarBusyRef = useRef(false);
+  const profileBusyRef = useRef(false);
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const [nickname, setNickname] = useState('REGISTERED MEMBER / 社区成员');
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
-  const [avatarFeedback, setAvatarFeedback] = useState('点击头像更换图片');
+  const [avatarFeedback, setAvatarFeedback] = useState({ message: '', error: false });
 
   function acceptProfile(next: UserProfile, revision: number) {
     const identityChanged = profileRef.current !== null && profileRef.current.id !== next.id;
@@ -25,7 +25,7 @@ export function useProfile(api: PersonalLibraryClient, unmountedRef: RefObject<b
     if (!identityChanged && revision !== revisionRef.current) return;
     if (identityChanged) {
       revisionRef.current += 1;
-      setAvatarFeedback('点击头像更换图片');
+      setAvatarFeedback({ message: '', error: false });
     }
     profileRef.current = next;
     setNickname(next.nickname);
@@ -38,16 +38,45 @@ export function useProfile(api: PersonalLibraryClient, unmountedRef: RefObject<b
     revisionRef.current += 1;
     setNickname('会话已失效');
     setAvatarUrl(null);
-    setAvatarFeedback('会话已失效，请重新登录后更换头像');
+    setAvatarFeedback({ message: '会话已失效，请重新登录', error: true });
+  }
+
+  async function saveNickname(value: string) {
+    const ownerId = profileRef.current?.id;
+    if (ownerId === undefined || profileBusyRef.current) {
+      throw new Error('资料还在更新，请稍后再试');
+    }
+    const next = value.trim();
+    if (!next || next.length > 80 || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(next)) {
+      throw new Error('昵称需为 1～80 个单行字符');
+    }
+    if (next === profileRef.current?.nickname) return;
+    const revision = revisionRef.current;
+    const current = () =>
+      !unmountedRef.current &&
+      revision === revisionRef.current &&
+      ownerId === profileRef.current?.id;
+    profileBusyRef.current = true;
+    try {
+      const saved = await api.saveNickname(next);
+      if (!current()) return;
+      if (saved.id !== ownerId) throw new Error('资料已变化，请重新编辑昵称');
+      acceptProfile(saved, revision);
+      revisionRef.current += 1;
+    } catch (error) {
+      if (current()) throw error;
+    } finally {
+      profileBusyRef.current = false;
+    }
   }
 
   async function onAvatarChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = '';
-    if (!file || avatarBusyRef.current) return;
+    if (!file || profileBusyRef.current) return;
     const error = validateAvatarFile(file);
     if (error) {
-      setAvatarFeedback(error);
+      setAvatarFeedback({ message: error, error: true });
       return;
     }
     const revision = revisionRef.current;
@@ -57,14 +86,14 @@ export function useProfile(api: PersonalLibraryClient, unmountedRef: RefObject<b
       !unmountedRef.current &&
       revision === revisionRef.current &&
       (ownerId === undefined || ownerId === profileRef.current?.id);
-    avatarBusyRef.current = true;
-    setAvatarFeedback('正在保存头像…');
+    profileBusyRef.current = true;
+    setAvatarFeedback({ message: '正在保存头像…', error: false });
     try {
       const saved = await api.uploadAvatar(file);
       if (!current()) return;
       // 首次资料未就绪时也允许上传，但成功结果必须属于随后确认的当前身份。
       if (profileRef.current && saved.id !== profileRef.current.id) {
-        setAvatarFeedback('资料已变化，请重新选择头像');
+        setAvatarFeedback({ message: '资料已变化，请重新选择头像', error: true });
         return;
       }
       // 让更早发出的 profile 请求知道头像已被更新，避免旧响应覆盖新头像。
@@ -72,18 +101,23 @@ export function useProfile(api: PersonalLibraryClient, unmountedRef: RefObject<b
       profileRef.current = saved;
       setNickname(saved.nickname);
       setAvatarUrl(saved.avatarUrl);
-      setAvatarFeedback('头像已保存，下次登录仍可见');
+      setAvatarFeedback({ message: '头像已保存', error: false });
     } catch (error) {
-      if (current()) setAvatarFeedback(error instanceof Error ? error.message : '头像保存失败');
+      if (current()) {
+        setAvatarFeedback({
+          message: error instanceof Error ? error.message : '头像保存失败',
+          error: true,
+        });
+      }
     } finally {
-      avatarBusyRef.current = false;
+      profileBusyRef.current = false;
     }
   }
 
   const avatarSrc =
     avatarUrl && /^\/api\/me\/avatar\?v=[a-z0-9-]+$/.test(avatarUrl) ? avatarUrl : undefined;
   function chooseAvatar() {
-    if (!avatarBusyRef.current) avatarInputRef.current?.click();
+    if (!profileBusyRef.current) avatarInputRef.current?.click();
   }
   return {
     profileRef,
@@ -91,6 +125,7 @@ export function useProfile(api: PersonalLibraryClient, unmountedRef: RefObject<b
     acceptProfile,
     clearProfile,
     nickname,
+    saveNickname,
     avatarUrl,
     avatarSrc,
     avatarFeedback,

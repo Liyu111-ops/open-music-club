@@ -8,16 +8,19 @@ const AUTO_HIDE_DELAY = 320;
 export function usePlayerVisibility({
   animationRef,
   onExpandedChangedRef,
+  keepVisible = false,
 }: {
   animationRef: RefObject<{ readonly active: boolean } | null>;
   onExpandedChangedRef: RefObject<(open: boolean) => void>;
+  keepVisible?: boolean;
 }) {
   const [queueOpen, setQueueOpenState] = useState(false);
   const [expanded, setExpandedState] = useState(false);
-  const [playerVisible, setPlayerVisibleState] = useState(false);
+  const [playerVisible, setPlayerVisibleState] = useState(keepVisible);
   const expandedRef = useRef(false);
   const queueOpenRef = useRef(false);
-  const visibleRef = useRef(false);
+  const visibleRef = useRef(keepVisible);
+  const keepVisibleRef = useRef(keepVisible);
   const hideTimerRef = useRef(0);
   const footerRef = useRef<HTMLElement | null>(null);
   const expandedSectionRef = useRef<HTMLElement | null>(null);
@@ -39,11 +42,17 @@ export function usePlayerVisibility({
   }, []);
 
   const schedulePlayerHide = useCallback(() => {
-    if (animationRef.current?.active) return;
+    if (keepVisibleRef.current || animationRef.current?.active) return;
     if (hideTimerRef.current || expandedRef.current || queueOpenRef.current) return;
     hideTimerRef.current = window.setTimeout(() => {
       hideTimerRef.current = 0;
-      if (expandedRef.current || queueOpenRef.current || animationRef.current?.active) return;
+      if (
+        keepVisibleRef.current ||
+        expandedRef.current ||
+        queueOpenRef.current ||
+        animationRef.current?.active
+      )
+        return;
       const active = document.activeElement;
       if (
         footerRef.current?.contains(active) &&
@@ -53,7 +62,18 @@ export function usePlayerVisibility({
         return;
       setVisible(false);
     }, AUTO_HIDE_DELAY);
-  }, [setVisible]);
+  }, [animationRef, setVisible]);
+
+  useLayoutEffect(() => {
+    keepVisibleRef.current = keepVisible;
+    // 常驻沿用现有的 is-visible 状态，取消自动隐藏时钟。
+    if (keepVisible) {
+      cancelPlayerHide();
+      setVisible(true);
+    } else if (visibleRef.current) {
+      schedulePlayerHide();
+    }
+  }, [keepVisible, cancelPlayerHide, setVisible, schedulePlayerHide]);
 
   const setQueueOpen = useCallback(
     (open: boolean) => {

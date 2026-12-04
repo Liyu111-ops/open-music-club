@@ -3,6 +3,7 @@ import { formatDurationMs } from '../../shared/format.ts';
 
 import type { TrackReference } from '../../shared/music.ts';
 export type { TrackReference } from '../../shared/music.ts';
+export const PERSONAL_TRACKS_PER_PAGE = 8;
 export type PersonalTrack = TrackReference & {
   trackKey: string;
   title: string;
@@ -190,6 +191,8 @@ export function createPersonalLibraryClient(fetcher: Fetcher = globalThis.fetch.
       }),
     profile: async (signal?: AbortSignal) =>
       (await read<{ profile: UserProfile }>('/api/me/profile', signal)).profile,
+    saveNickname: async (nickname: string) =>
+      (await request<{ profile: UserProfile }>('/api/me/profile', 'PATCH', { nickname })).profile,
     uploadAvatar: async (file: File) => {
       const data = new FormData();
       data.append('file', file);
@@ -223,14 +226,14 @@ export function createPersonalLibraryClient(fetcher: Fetcher = globalThis.fetch.
       }),
     removeTrack: (id: number, track: TrackReference) =>
       request(`/api/me/playlists/${id}/tracks/${track.source}/${track.sourceId}`, 'DELETE'),
-    likes: (offset = 0) => likesPage(offset, 6),
+    likes: (offset = 0) => likesPage(offset, PERSONAL_TRACKS_PER_PAGE + 1),
     likesPage,
     uploads: async (userId: number) =>
       (
-        await request<{ tracks: (PersonalTrack & { uploadedBy: { id: number } })[] }>(
+        await request<{ tracks: (PersonalTrack & { uploadedBy: { id: number } | null })[] }>(
           '/api/local/music',
         )
-      ).tracks.filter((track) => track.uploadedBy.id === userId),
+      ).tracks.filter((track) => track.uploadedBy?.id === userId),
     isLiked: async (track: TrackReference) =>
       (await request<{ liked: boolean }>(`/api/me/likes/${track.source}/${track.sourceId}`)).liked,
     setLiked: (track: TrackReference, liked: boolean) =>

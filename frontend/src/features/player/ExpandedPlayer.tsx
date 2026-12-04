@@ -1,5 +1,6 @@
-import type { RefObject } from 'react';
+import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import { Icon } from '../../shared/react/ui.tsx';
+import { useDismissOnOutsidePointer } from '../../shared/react/hooks.ts';
 import { replaceBrokenCover } from '../../shared/react/image.ts';
 import type { PlayerDisplay, PlayerDisplayActions } from './types.ts';
 import { FALLBACK_COVER } from '../../shared/music.ts';
@@ -7,8 +8,9 @@ import { formatPlaybackTime as clock } from '../../shared/format.ts';
 import { currentLyricIndex, type LyricLine } from '../../player-lyrics.ts';
 import { AmbientAlbumBackground } from '../../shared/react/ambient/AmbientAlbumBackground.tsx';
 import { ExpandedPlayerControls } from './ExpandedPlayerControls.tsx';
+import { PlaybackQualityDialog } from './PlaybackQualityDialog.tsx';
 
-// 只呈现状态与转交动作，焦点和异步生命周期由上层 hook 持有。
+// 播放动作交回控制器，菜单的开关和焦点保留在展开播放器内。
 export function ExpandedPlayer({
   display,
   actions,
@@ -31,6 +33,7 @@ export function ExpandedPlayer({
     state,
     expanded,
     queueOpen,
+    following,
     liked,
     playerLikeDisabled,
     previousDisabled,
@@ -60,8 +63,32 @@ export function ExpandedPlayer({
     seek,
     changeVolume,
     onPlayerQueueToggle,
+    onOpenRoom,
+    onChooseQuality,
   } = actions;
   const { expandedSectionRef, closeButtonRef, expandedQueueToggleRef, lyricScrollRef } = refs;
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [qualityOpen, setQualityOpen] = useState(false);
+  const moreOptions = useRef<HTMLDivElement>(null);
+  const moreButton = useRef<HTMLButtonElement>(null);
+  const moreMenuId = useId();
+  const showMore = expanded && moreOpen;
+  useDismissOnOutsidePointer(
+    showMore,
+    (target) => moreOptions.current?.contains(target) ?? false,
+    () => setMoreOpen(false),
+  );
+  useEffect(() => {
+    if (!expanded) {
+      setMoreOpen(false);
+      setQualityOpen(false);
+    }
+  }, [expanded]);
+  const closeMoreAndFocus = () => {
+    setMoreOpen(false);
+    moreButton.current?.focus({ preventScroll: true });
+  };
+
   return (
     <section
       ref={expandedSectionRef}
@@ -113,9 +140,57 @@ export function ExpandedPlayer({
               >
                 <Icon name="heart" filled={liked} />
               </button>
-              <button type="button" data-expanded-more aria-label="更多选项" disabled>
-                <Icon name="more" filled />
-              </button>
+              <div
+                ref={moreOptions}
+                className="player-expanded-more-options"
+                onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) setMoreOpen(false);
+                }}
+                onKeyDown={(event) => {
+                  if (!showMore || event.key !== 'Escape') return;
+                  event.preventDefault();
+                  closeMoreAndFocus();
+                }}
+              >
+                <button
+                  ref={moreButton}
+                  type="button"
+                  data-expanded-more
+                  aria-label="更多选项"
+                  aria-expanded={showMore}
+                  aria-controls={moreMenuId}
+                  onClick={(event) => {
+                    setMoreOpen(!showMore);
+                    event.currentTarget.focus({ preventScroll: true });
+                  }}
+                >
+                  <Icon name="more" filled />
+                </button>
+                <div id={moreMenuId} data-expanded-more-menu hidden={!showMore}>
+                  {onOpenRoom && (
+                    <button
+                      type="button"
+                      data-expanded-listening-room
+                      onClick={() => {
+                        closeMoreAndFocus();
+                        onOpenRoom();
+                      }}
+                    >
+                      一起听
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    data-expanded-quality
+                    onClick={() => {
+                      closeMoreAndFocus();
+                      setQualityOpen(true);
+                    }}
+                  >
+                    音质
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
           <small className="sr-only" data-expanded-source>
@@ -124,7 +199,10 @@ export function ExpandedPlayer({
           <ExpandedPlayerControls
             active={expanded}
             playing={Boolean(activeTrack && !state.paused)}
-            seekable={Boolean(activeTrack && Number.isFinite(state.duration) && state.duration > 0)}
+            following={following}
+            seekable={Boolean(
+              !following && activeTrack && Number.isFinite(state.duration) && state.duration > 0,
+            )}
             fraction={
               activeTrack && Number.isFinite(state.duration) && state.duration > 0
                 ? Math.min(1, Math.max(0, state.currentTime / state.duration))
@@ -170,7 +248,10 @@ export function ExpandedPlayer({
                     type="button"
                     aria-current={index === lyricIndex ? 'true' : undefined}
                     disabled={
-                      !activeTrack || !Number.isFinite(state.duration) || state.duration <= 0
+                      following ||
+                      !activeTrack ||
+                      !Number.isFinite(state.duration) ||
+                      state.duration <= 0
                     }
                     onClick={() => seek(line.time / state.duration)}
                   >
@@ -182,6 +263,15 @@ export function ExpandedPlayer({
           </div>
         </section>
       </div>
+      <PlaybackQualityDialog
+        open={expanded && qualityOpen}
+        quality={state.quality}
+        onSelect={onChooseQuality}
+        onClose={() => setQualityOpen(false)}
+        onAfterClose={() => {
+          if (expanded) moreButton.current?.focus({ preventScroll: true });
+        }}
+      />
     </section>
   );
 }

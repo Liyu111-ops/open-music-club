@@ -47,8 +47,18 @@ test('展开播放器、底栏与搜索共用抽屉样式并保留各自的位�
     const queue = page.locator('[data-player-queue-panel]');
     const closeQueue = queue.getByRole('button', { name: '关闭播放队列' });
     const footerToggle = page.locator('[data-player-queue-toggle]');
+    const footerVolume = page.locator('[data-player-volume]');
 
     await page.mouse.move(width / 2, height - 2);
+    if (width > 900) {
+      const volume = await footerVolume.boundingBox();
+      const toggle = await footerToggle.boundingBox();
+      expect(toggle.x - (volume.x + volume.width)).toBeCloseTo(22, 0);
+      expect(toggle.width).toBeCloseTo(90, 0);
+    } else {
+      await expect(footerVolume).toBeHidden();
+      await expect(footerToggle).toBeInViewport();
+    }
     await footerToggle.click();
     await expect(queue.locator('[data-queue-play]').first()).toBeVisible();
     const compactBounds = await queue.boundingBox();

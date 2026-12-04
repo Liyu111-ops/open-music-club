@@ -124,6 +124,16 @@ function createRateLimiters(config, createStore) {
       (req) => `user:${req.user.id}`,
       createStore?.('friendRequests'),
     ),
+    ...Object.fromEntries(
+      ['accountClosure', 'listeningRooms', 'listeningRoomJoin'].map((name) => [
+        name,
+        createRateLimiter(
+          config.rateLimits[name],
+          (req) => `user:${req.user.id}`,
+          createStore?.(name),
+        ),
+      ]),
+    ),
     personalLibrary: rateLimit({
       windowMs: config.rateLimits.personalLibrary.windowMs,
       limit: config.rateLimits.personalLibrary.limit,

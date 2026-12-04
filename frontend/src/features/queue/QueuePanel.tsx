@@ -346,16 +346,19 @@ export const QueuePanel = memo(
       [],
     );
 
-    // 边缘滚动仅由 Motion Reorder 内建实现负责，不能再叠加第二个逐帧滚动器。
+    // 边缘滚动由 Motion Reorder 处理。
+    const dismiss = () => {
+      // 关闭同时取消拖动，不保存尚未提交的顺序。
+      cancelDrag();
+      onClose();
+      onFocusToggle();
+    };
 
     const keyboard = (event: ReactKeyboardEvent<HTMLElement>) => {
       if (!open || event.key !== 'Escape') return;
       event.preventDefault();
       event.stopPropagation();
-      // Escape 同时是拖动取消：不提交、释放捕获并清理会话，然后再关闭面板。
-      cancelDrag();
-      onClose();
-      onFocusToggle();
+      if (!event.repeat) dismiss();
     };
 
     // 拖动期间给 Reorder.Group 使用 draft；其余时间始终直接使用最新 props，避免队列原地增删后显示陈旧副本。
@@ -380,10 +383,7 @@ export const QueuePanel = memo(
             data-queue-close={props.mode === 'search' ? undefined : true}
             data-search-close={props.mode === 'search' ? true : undefined}
             aria-label={props.mode === 'search' ? '关闭搜索结果' : '关闭播放队列'}
-            onClick={() => {
-              onClose();
-              onFocusToggle();
-            }}
+            onClick={dismiss}
           >
             <Icon name="close" />
           </button>

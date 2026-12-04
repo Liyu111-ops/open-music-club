@@ -61,9 +61,8 @@
   position: absolute;
   inset: -6px 0 -6px calc(-1 * (var(--marker-length) + var(--marker-gap)));
 }
-.line-sidebar__button:focus-visible {
-  outline: 1px solid var(--accent-color);
-  outline-offset: 6px;
+.line-sidebar__button:focus-visible .line-sidebar__label {
+  color: var(--keyboard-focus-color);
 }
 .line-sidebar__label {
   position: relative;
@@ -129,7 +128,7 @@
   letter-spacing: 0.11em;
   color: var(--muted);
 }
-.member-line-sidebar .line-sidebar__button:is(:hover, :focus-visible) .line-sidebar__label {
+.member-line-sidebar .line-sidebar__button:hover .line-sidebar__label {
   color: var(--amber);
 }
 
@@ -190,7 +189,6 @@
   color: var(--ink);
   cursor: col-resize;
   touch-action: none;
-  outline-offset: 1px;
 }
 .sidebar-divider::before {
   content: '';
@@ -220,7 +218,7 @@
     transform 220ms ease;
   pointer-events: none;
 }
-.sidebar-divider:is(:hover, :focus-visible) .sidebar-divider-arrow,
+.sidebar-divider:hover .sidebar-divider-arrow,
 [data-dragging='true'] .sidebar-divider-arrow {
   opacity: 1;
   transform: translate(-50%, -50%);
@@ -233,9 +231,7 @@
   left: 0;
   transform: translate(0, -35%);
 }
-.sidebar-layout[data-collapsed='true']
-  .sidebar-divider:is(:hover, :focus-visible)
-  .sidebar-divider-arrow {
+.sidebar-layout[data-collapsed='true'] .sidebar-divider:hover .sidebar-divider-arrow {
   transform: translate(0, -50%);
 }
 .sidebar-layout--footprint > .fp-shell {

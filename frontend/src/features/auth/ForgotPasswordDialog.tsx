@@ -1,7 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Modal, ModalAction } from '../../shared/react/ui.tsx';
 import { passwordRequest } from '../../services/auth/password.ts';
-export function ForgotPasswordDialog({ onClose }: { onClose(): void }) {
+export function ForgotPasswordDialog({
+  open,
+  onClose,
+  onAfterClose,
+}: {
+  open: boolean;
+  onClose(): void;
+  onAfterClose(): void;
+}) {
   const [busy, setBusy] = useState(false),
     [message, setMessage] = useState('');
   const request = useRef<AbortController | null>(null);
@@ -31,8 +39,9 @@ export function ForgotPasswordDialog({ onClose }: { onClose(): void }) {
   }
   return (
     <Modal
-      open
+      open={open}
       onClose={onClose}
+      onAfterClose={onAfterClose}
       busy={busy}
       closeButton={{ label: '关闭密码找回' }}
       className="login-factor-dialog login-application-dialog"

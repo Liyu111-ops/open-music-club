@@ -20,6 +20,7 @@ export function SessionApp({ api }: { api?: AppServices }) {
     authenticate,
     verified,
     logout,
+    accountClosed,
     completeAuthorization,
     navigatePage,
   } = useAuthMachine(api);
@@ -58,6 +59,7 @@ export function SessionApp({ api }: { api?: AppServices }) {
       page={page ?? 'archive'}
       onNavigate={navigatePage}
       onLogout={logout}
+      onAccountClosed={accountClosed}
     />
   );
 }

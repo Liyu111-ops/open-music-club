@@ -204,7 +204,9 @@
 .detail-track-preview li[aria-current='true'] {
   border-inline-start: 2px solid var(--amber);
   background: var(--color-surface-17);
-  outline-offset: -2px;
+}
+.detail-track-preview li:focus-visible {
+  background-color: var(--keyboard-focus-fill);
 }
 .detail-track-preview li > button {
   padding: 4px 0;

@@ -1,4 +1,29 @@
 /* 原生弹窗共用关闭与确认控件；各表单保留自身字段和内容布局。 */
+@media (prefers-reduced-motion: no-preference) {
+  dialog[data-modal][open],
+  dialog[data-modal][open]::backdrop {
+    transition: opacity 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  dialog[data-modal][open] {
+    transition-property: opacity, transform;
+  }
+  dialog[data-modal][data-modal-motion='enter'],
+  dialog[data-modal][data-modal-motion='enter']::backdrop {
+    transition: none;
+  }
+  dialog[data-modal][data-modal-motion='exit'],
+  dialog[data-modal][data-modal-motion='exit']::backdrop {
+    transition-duration: 180ms;
+    transition-timing-function: cubic-bezier(0.4, 0, 1, 1);
+  }
+  dialog[data-modal][data-modal-motion],
+  dialog[data-modal][data-modal-motion]::backdrop {
+    opacity: 0;
+  }
+  dialog[data-modal][data-modal-motion] {
+    transform: translateY(8px) scale(0.985);
+  }
+}
 dialog[data-modal] > [data-modal-close] {
   position: absolute;
   z-index: 3;
@@ -36,10 +61,6 @@ dialog[data-modal] [data-modal-action] {
 dialog[data-modal] button[data-modal-action] > span:first-child {
   text-decoration: underline;
   text-underline-offset: 0.28em;
-}
-dialog[data-modal] :is([data-modal-close], [data-modal-action]):focus-visible {
-  outline: 2px solid var(--amber);
-  outline-offset: 2px;
 }
 dialog[data-modal] :is([data-modal-close], [data-modal-action]):disabled {
   opacity: 0.5;

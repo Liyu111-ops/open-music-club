@@ -1,6 +1,11 @@
 import { safeCoverUrl, FALLBACK_COVER } from '../../shared/music.ts';
 import { formatDurationMs } from '../../shared/format.ts';
 import type { SearchItem, SearchKind } from '../../shared/music.ts';
+import {
+  isPlaybackQuality,
+  type PlaybackQuality,
+  type PlaybackSource,
+} from '../../shared/playback-quality.ts';
 export { safeCoverUrl } from '../../shared/music.ts';
 export type { SearchItem, SearchKind, SearchSource } from '../../shared/music.ts';
 
@@ -241,17 +246,18 @@ export async function completeNeteaseSongCovers(
   }
 }
 
-export async function resolvePlaybackUrl(
+export async function resolvePlaybackSource(
   item: Pick<SearchItem, 'kind' | 'source' | 'sourceId'>,
   fetcher: SearchFetcher = globalThis.fetch.bind(globalThis) as SearchFetcher,
   signal?: AbortSignal,
-): Promise<string> {
+  quality: PlaybackQuality = 'standard',
+): Promise<PlaybackSource> {
   const id = positiveId(item.sourceId);
   if (item.kind !== 'song' || !id) throw new Error('当前项目暂不可播放');
-  if (item.source === 'local') return `/api/local/music/${id}/stream`;
+  if (item.source === 'local') return { url: `/api/local/music/${id}/stream`, level: null };
   if (item.source !== 'netease') throw new Error('当前项目暂不可播放');
 
-  const response = await fetcher(`/api/netease/song/url/v1?id=${id}`, {
+  const response = await fetcher(`/api/netease/song/url/v1?id=${id}&level=${quality}`, {
     credentials: 'same-origin',
     signal,
   });
@@ -272,7 +278,11 @@ export async function resolvePlaybackUrl(
       throw new Error('歌曲暂不可播放');
     }
     url.protocol = 'https:';
-    return url.href;
+    const level = data?.level;
+    return {
+      url: url.href,
+      level: isPlaybackQuality(level) || level === 'higher' || level === 'dolby' ? level : null,
+    };
   } catch {
     throw new Error('歌曲暂不可播放');
   }

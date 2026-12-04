@@ -6,6 +6,7 @@ const { randomUUID } = require('node:crypto');
 const { once } = require('node:events');
 const { afterEach, beforeEach, describe, it } = require('node:test');
 const bcrypt = require('bcrypt');
+const sharp = require('sharp');
 const request = require('supertest');
 const { createApp } = require('../src/app');
 const { createUser } = require('../src/db/users');
@@ -179,11 +180,13 @@ describe('站内好友 API', () => {
       userId: users[1].id,
       nickname: '小林',
       acceptedAt: bobFriend.acceptedAt,
+      avatarUrl: null,
     });
     assert.deepEqual(bobFriend, {
       userId: users[0].id,
       nickname: '小雨',
       acceptedAt: aliceFriend.acceptedAt,
+      avatarUrl: null,
     });
     assert.deepEqual(await friends(admin), []);
     await admin.delete(`${ROOT}/${users[0].id}`).expect(404);
@@ -194,6 +197,45 @@ describe('站内好友 API', () => {
     assert.deepEqual(await friends(alice), []);
     assert.deepEqual(await friends(bob), []);
     await alice.delete(`${ROOT}/${users[1].id}`).expect(404);
+  });
+
+  it('头像仅在好友关系成立、账号有效时可读，解除后旧地址失效', async () => {
+    const avatar = await sharp({
+      create: { width: 32, height: 32, channels: 3, background: '#997350' },
+    })
+      .webp()
+      .toBuffer();
+    const version = randomUUID();
+    database
+      .prepare('INSERT INTO user_profiles (user_id, avatar_data, avatar_version) VALUES (?, ?, ?)')
+      .run(users[1].id, avatar, version);
+    const url = `${ROOT}/${users[1].id}/avatar?v=${version}`;
+    const unavailable = { success: false, message: '好友头像不可用' };
+    await request(app.server).get(url).expect('Cache-Control', 'private, no-store').expect(401);
+    await alice.agent.get(`${ROOT}/invalid/avatar`).expect(400);
+    await alice.agent.get(url).expect(404, unavailable);
+
+    await submit(bob, users[0].email);
+    const [invitation] = await incoming(alice);
+    assert.equal(Object.hasOwn(invitation, 'avatarUrl'), false);
+    await alice.agent.get(url).expect(404, unavailable);
+    await alice.reply(invitation.id, 'accept').expect(204);
+    assert.equal((await friends(alice))[0].avatarUrl, url);
+    assert.equal((await friends(bob))[0].avatarUrl, null);
+    const response = await alice.agent
+      .get(url)
+      .expect('Cache-Control', 'private, no-store')
+      .expect('Content-Type', 'image/webp')
+      .expect(200);
+    assert.deepEqual(response.body, avatar);
+    await admin.agent.get(url).expect(404, unavailable);
+    await bob.agent.get(`${ROOT}/${users[0].id}/avatar`).expect(404, unavailable);
+
+    database.prepare("UPDATE users SET status = 'disabled' WHERE id = ?").run(users[1].id);
+    await alice.agent.get(url).expect(404, unavailable);
+    database.prepare("UPDATE users SET status = 'active' WHERE id = ?").run(users[1].id);
+    await alice.delete(`${ROOT}/${users[1].id}`).expect(204);
+    await alice.agent.get(url).set('If-None-Match', response.headers.etag).expect(404, unavailable);
   });
 
   it('拒绝保留原回显，同方向冷却七天，冷却后可重新发送', async () => {

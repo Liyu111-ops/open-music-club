@@ -3,6 +3,7 @@ const multer = require('multer');
 const sharp = require('sharp');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
+const { findUserById } = require('../db/users');
 
 const formats = {
   'image/jpeg': { format: 'jpeg', extensions: ['.jpg', '.jpeg'] },
@@ -41,6 +42,19 @@ function createUserProfileRouter(database) {
     res
       .set('Cache-Control', 'private, no-store')
       .json({ success: true, profile: profile(req.user, read(req.user.id)) });
+  });
+  router.patch('/profile', (req, res) => {
+    const input = req.body?.nickname;
+    const nickname = typeof input === 'string' ? input.trim() : '';
+    if (!nickname || nickname.length > 80 || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(nickname)) {
+      return res.status(400).json({ success: false, message: '昵称需为 1～80 个单行字符' });
+    }
+    const user = database
+      .prepare('UPDATE users SET nickname = ? WHERE id = ? RETURNING id, nickname')
+      .get(nickname, req.user.id);
+    res
+      .set('Cache-Control', 'private, no-store')
+      .json({ success: true, profile: profile(user, read(user.id)) });
   });
   router.get('/avatar', (req, res) => {
     const row = database
@@ -91,7 +105,8 @@ function createUserProfileRouter(database) {
         avatar_version = excluded.avatar_version, updated_at = CURRENT_TIMESTAMP`,
           )
           .run(req.user.id, avatar, version);
-        return res.json({ success: true, profile: profile(req.user, { avatar_version: version }) });
+        const user = findUserById(database, req.user.id);
+        return res.json({ success: true, profile: profile(user, { avatar_version: version }) });
       } catch (error) {
         return next(error);
       }

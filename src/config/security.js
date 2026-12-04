@@ -12,6 +12,9 @@ const DEFAULT_RATE_LIMITS = Object.freeze({
   personalLibrary: { windowMs: 15 * 60 * 1000, limit: 120 },
   footprint: { windowMs: 15 * 60 * 1000, limit: 180 },
   friendRequests: { windowMs: 60 * 60 * 1000, limit: 10 },
+  accountClosure: { windowMs: 15 * 60 * 1000, limit: 5 },
+  listeningRooms: { windowMs: 15 * 60 * 1000, limit: 120 },
+  listeningRoomJoin: { windowMs: 15 * 60 * 1000, limit: 20 },
 });
 
 function parsePositiveInteger(value, name, fallback) {

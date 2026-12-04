@@ -4,10 +4,12 @@ import {
   adminPath,
   legacyUploadPath,
   loginDestination,
+  loginHref,
   workspacePage,
   workspacePaths,
   type WorkspaceRoute,
 } from '../routes.ts';
+import { listeningRoomPath } from '../../features/listening-room/invite.ts';
 import {
   loginAndVerify,
   logoutSession,
@@ -37,14 +39,17 @@ export function useAuthMachine(api: AppServices = services) {
   currentLocation.current = location.key;
   const page = workspacePage(location.pathname);
   const adminRoute = location.pathname === adminPath;
+  const invitationRoute = location.pathname === listeningRoomPath;
+  const protectedRoute = Boolean(page || adminRoute || invitationRoute);
   const knownRoute = Boolean(
-    page || adminRoute || location.pathname === '/' || location.pathname === '/login',
+    protectedRoute || location.pathname === '/' || location.pathname === '/login',
   );
   const destination = useRef(
     loginDestination(
       location.pathname === '/login'
         ? new URLSearchParams(location.search).get('next')
         : location.pathname,
+      location.hash,
     ),
   );
   const [stage, setStage] = useState<Stage>(() =>
@@ -85,7 +90,7 @@ export function useAuthMachine(api: AppServices = services) {
       if (direct) navigate(destination.current, { replace: true });
     } else {
       setStage('login');
-      navigate(`/login?next=${encodeURIComponent(destination.current)}`, { replace: true });
+      navigate(loginHref(destination.current), { replace: true });
     }
   };
   useEffect(() => {
@@ -96,16 +101,19 @@ export function useAuthMachine(api: AppServices = services) {
     // 只在待恢复入口变化时重试；迟到结果不得覆盖新的历史位置。
   }, [knownRoute, location.key]);
   useEffect(() => {
-    if (page || adminRoute) destination.current = loginDestination(location.pathname);
+    if (protectedRoute) destination.current = loginDestination(location.pathname, location.hash);
     else if (location.pathname === '/login')
-      destination.current = loginDestination(new URLSearchParams(location.search).get('next'));
-    if (stage === 'login' && (page || adminRoute)) {
-      navigate(`/login?next=${encodeURIComponent(destination.current)}`, { replace: true });
+      destination.current = loginDestination(
+        new URLSearchParams(location.search).get('next'),
+        location.hash,
+      );
+    if (stage === 'login' && protectedRoute) {
+      navigate(loginHref(destination.current), { replace: true });
     }
     if (stage === 'workspace' && ['/', '/login', legacyUploadPath].includes(location.pathname)) {
       navigate(destination.current, { replace: true });
     }
-  }, [location.pathname, location.search, page, adminRoute, stage, navigate]);
+  }, [location.pathname, location.search, location.hash, protectedRoute, stage, navigate]);
   const authenticate = async (credentials: LoginCredentials) => {
     const current = generation.current;
     const requestLocation = location.key;
@@ -135,13 +143,20 @@ export function useAuthMachine(api: AppServices = services) {
       setStage('authorized');
     }, 1150);
   };
-  const logout = async () => {
-    await api.logout();
+  const endSession = () => {
     if (disposed.current) return;
     generation.current++;
     clearTimeout(timer.current);
     setStage('login');
-    navigate(`/login?next=${encodeURIComponent(destination.current)}`, { replace: true });
+    navigate(loginHref(destination.current), { replace: true });
+  };
+  const logout = async () => {
+    await api.logout();
+    endSession();
+  };
+  const accountClosed = () => {
+    destination.current = workspacePaths.archive;
+    endSession();
   };
   const completeAuthorization = () => {
     setStage('workspace');
@@ -159,6 +174,7 @@ export function useAuthMachine(api: AppServices = services) {
     authenticate,
     verified,
     logout,
+    accountClosed,
     completeAuthorization,
     navigatePage,
   };

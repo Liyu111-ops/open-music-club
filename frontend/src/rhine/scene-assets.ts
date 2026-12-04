@@ -13,7 +13,7 @@ import type { LightingLook } from './archive-lighting';
 
 interface SceneAssetsContext {
   scene: THREE.Scene;
-  renderer: () => Pick<THREE.WebGLRenderer, 'capabilities'>;
+  textureAnisotropy: () => number;
   isDisposed: () => boolean;
   isLoaded: () => boolean;
   markLoaded: () => void;
@@ -190,7 +190,7 @@ export class ArchiveSceneAssets {
       this.labelCanvas.height = 440;
       this.labelTexture = new THREE.CanvasTexture(this.labelCanvas);
       this.labelTexture.colorSpace = THREE.SRGBColorSpace;
-      this.labelTexture.anisotropy = this.context.renderer().capabilities.getMaxAnisotropy();
+      this.labelTexture.anisotropy = this.context.textureAnisotropy();
       this.fallbackCover = this.createFallbackCover();
       const coverGeometry = new THREE.PlaneGeometry(2.65, 2.65);
       coverGeometry.translate(0, 1.85, 0.34);
@@ -326,7 +326,8 @@ export class ArchiveSceneAssets {
           context.drawImage(source.image as CanvasImageSource, 0, 0, 384, 384);
           const texture = new THREE.CanvasTexture(canvas);
           texture.colorSpace = THREE.SRGBColorSpace;
-          texture.anisotropy = this.context.renderer().capabilities.getMaxAnisotropy();
+          // 封面可能在切换档位后才返回，应用当前档位的纹理采样。
+          texture.anisotropy = this.context.textureAnisotropy();
           this.applyCover(index, texture);
           this.context.onCoverUpdate();
         } finally {

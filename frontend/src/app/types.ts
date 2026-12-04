@@ -20,6 +20,9 @@ export interface WorkspaceProps {
   footprintRevision?: number;
   recentPlaybackRevision?: number;
   onLogout?: () => Promise<void>;
+  onAccountClosed?: () => void;
+  onOpenRoom?: () => void;
+  onPersonalQueueReady?: () => void;
   loadScene?: () => Promise<ArchiveSceneController>;
   page?: WorkspaceRoute;
   onNavigate?: (page: WorkspaceRoute) => void;

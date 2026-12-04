@@ -1,6 +1,115 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+import type { FormEvent } from 'react';
 import LineSidebar from '../../shared/react/LineSidebar.tsx';
+import { Icon } from '../../shared/react/ui.tsx';
 import { sections, type UserSection } from './types.ts';
 import type { useProfile } from './hooks/use-profile.ts';
+
+function UserNickname({
+  nickname,
+  canEdit,
+  save,
+}: {
+  nickname: string;
+  canEdit: boolean;
+  save(value: string): Promise<void>;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const input = useRef<HTMLInputElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
+  const editing = draft !== null;
+
+  useLayoutEffect(() => {
+    if (editing) {
+      input.current?.focus({ preventScroll: true });
+      input.current?.select();
+    } else if (restoreFocus.current) {
+      restoreFocus.current = false;
+      trigger.current?.focus({ preventScroll: true });
+    }
+  }, [editing]);
+
+  function close() {
+    restoreFocus.current = true;
+    setDraft(null);
+    setError('');
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (saving || draft === null) return;
+    setSaving(true);
+    setError('');
+    try {
+      await save(draft);
+      close();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '昵称保存失败');
+      input.current?.focus({ preventScroll: true });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return editing ? (
+    <>
+      <form
+        className="user-nickname-edit"
+        onSubmit={(event) => void submit(event)}
+        onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return;
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            if (!saving) close();
+          }
+        }}
+      >
+        <input
+          ref={input}
+          aria-label="昵称"
+          value={draft}
+          maxLength={80}
+          readOnly={saving}
+          aria-invalid={Boolean(error)}
+          onChange={(event) => setDraft(event.currentTarget.value)}
+        />
+        <button type="submit" aria-label="保存昵称" title="保存昵称" disabled={saving}>
+          <Icon name="right" />
+        </button>
+        <button
+          type="button"
+          aria-label="取消修改昵称"
+          title="取消修改昵称"
+          disabled={saving}
+          onClick={close}
+        >
+          <Icon name="close" />
+        </button>
+      </form>
+      {error && (
+        <p className="user-identity-error" role="alert">
+          {error}
+        </p>
+      )}
+    </>
+  ) : (
+    <button
+      ref={trigger}
+      type="button"
+      className="user-nickname"
+      data-user-nickname
+      title={nickname}
+      aria-label={`修改昵称：${nickname}`}
+      disabled={!canEdit}
+      onClick={() => setDraft(nickname)}
+    >
+      {nickname}
+    </button>
+  );
+}
 
 export function UserSidebar({
   active,
@@ -19,6 +128,8 @@ export function UserSidebar({
 }) {
   const {
     nickname,
+    saveNickname,
+    profileRef,
     avatarUrl,
     avatarSrc,
     avatarFeedback,
@@ -61,9 +172,18 @@ export function UserSidebar({
         />
       </div>
       <div className="user-identity">
-        <small data-user-nickname>{nickname}</small>
-        <p data-user-avatar-feedback role="status">
-          {avatarFeedback}
+        <UserNickname
+          key={profileRef.current?.id}
+          nickname={nickname}
+          canEdit={Boolean(profileRef.current)}
+          save={saveNickname}
+        />
+        <p
+          className={avatarFeedback.error ? 'user-identity-error' : 'sr-only'}
+          data-user-avatar-feedback
+          role="status"
+        >
+          {avatarFeedback.message}
         </p>
       </div>
       <LineSidebar

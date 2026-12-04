@@ -47,6 +47,36 @@ async function avatar(h, type = 'image/png', size = 1) {
   await h.flush();
 }
 
+it('昵称保存后的资料刷新保留新昵称和头像，迟到的旧资料不会覆盖它们', async () => {
+  await withReactHarness(async (h) => {
+    const avatarUrl = '/api/me/avatar?v=current-avatar';
+    const original = { ...profile, avatarUrl };
+    const old = deferred();
+    let calls = 0;
+    const ref = await mount(
+      h,
+      client({
+        profile: () => (++calls === 1 ? Promise.resolve(original) : old.promise),
+        saveNickname: async (nickname) => ({ ...original, nickname }),
+      }),
+    );
+    let refreshing;
+    await h.React.act(async () => {
+      refreshing = ref.current.refresh();
+    });
+    await h.click('[data-user-nickname]');
+    await h.input('[aria-label="昵称"]', '新昵称');
+    await h.submit('.user-nickname-edit');
+    await h.React.act(async () => {
+      old.resolve(original);
+      await refreshing;
+    });
+    assert.equal(h.require('[data-user-nickname]').textContent, '新昵称');
+    assert.equal(h.require('[data-user-avatar-image]').getAttribute('src'), avatarUrl);
+    assert.equal(h.document.activeElement, h.require('[data-user-nickname]'));
+  });
+});
+
 it('头像保存后，较早的资料刷新不能覆盖新头像和昵称', async () => {
   await withReactHarness(async (h) => {
     const old = deferred();
@@ -312,10 +342,10 @@ it('取消喜爱末页最后一首后回退上一页，不停留在空页', asyn
         likes: async (offset) => {
           offsets.push(offset);
           return offset === 0
-            ? Array.from({ length: removed ? 5 : 6 }, (_, i) => track(i + 1))
+            ? Array.from({ length: removed ? 8 : 9 }, (_, i) => track(i + 1))
             : removed
               ? []
-              : [track(6)];
+              : [track(9)];
         },
         setLiked: async (_track, liked) => {
           assert.equal(liked, false);
@@ -324,12 +354,14 @@ it('取消喜爱末页最后一首后回退上一页，不停留在空页', asyn
       }),
     );
     await h.click('[data-user-tab="favorites"]');
+    assert.equal(h.require('.user-track-list').childElementCount, 8);
     await h.click('[data-user-page-step="1"]');
-    await h.click('[data-user-like="local:6"]');
+    assert.equal(h.require('.user-track-list').childElementCount, 1);
+    await h.click('[data-user-like="local:9"]');
     assert.match(h.require('.user-pagination').textContent, /第 1 页/);
     assert.equal(h.require('[data-user-page-step="-1"]').disabled, true);
     assert.equal(h.require('[data-user-page-step="1"]').disabled, true);
-    assert.deepEqual(offsets, [0, 5, 5, 0]);
+    assert.deepEqual(offsets, [0, 8, 8, 0]);
   });
 });
 

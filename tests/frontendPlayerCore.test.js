@@ -21,6 +21,7 @@ class FakeAudio extends EventTarget {
   volume = 1;
   src = '';
   preload = '';
+  readyState = 0;
   plays = 0;
   loads = 0;
   play() {
@@ -36,10 +37,93 @@ class FakeAudio extends EventTarget {
   removeAttribute(name) {
     if (name === 'src') this.src = '';
   }
+  getAttribute(name) {
+    return name === 'src' ? this.src : null;
+  }
   load() {
     this.loads++;
   }
 }
+
+it('成员跟播复用单一音频、忽略个人播放动作，离房停播并取消迟到取址', async () => {
+  const pending = deferred();
+  const played = [];
+  const { player, queue, audio, created } = await setup(
+    (track) => (track.sourceId === '3' ? pending.promise : Promise.resolve(`/${track.sourceId}`)),
+    (track) => played.push(track.key),
+  );
+  const personal = song(1);
+  queue.add(personal);
+  await player.play(personal);
+  audio.readyState = 1;
+  audio.duration = 50;
+  player.enterRoom({ role: 'member' });
+  assert.equal(audio.paused, true);
+  await player.applyRoomPlayback(song(2), false, () => 12);
+  assert.equal(audio.currentTime, 12);
+  assert.equal(audio.paused, true);
+  await player.applyRoomPlayback(song(2), true, () => 15);
+  await player.play(personal);
+  await player.toggle();
+  player.seek(0);
+  player.clear();
+  audio.dispatchEvent(new Event('ended'));
+  assert.equal(audio.currentTime, 15);
+  assert.equal(player.get().track.sourceId, '2');
+  assert.deepEqual(played, ['local:1']);
+  assert.equal(created(), 1);
+  const late = player.applyRoomPlayback(song(3), true, () => 22);
+  player.leaveRoom();
+  pending.resolve('/3');
+  await late;
+  assert.equal(audio.src, '');
+  assert.equal(audio.paused, true);
+  assert.equal(player.get().track, personal);
+  assert.deepEqual(queue.items, [personal]);
+  player.destroy();
+});
+
+it('房主沿用正在播放的曲目，自动下一首只使用房间队列并继续记录', async () => {
+  const played = [];
+  const updates = [];
+  const { player, queue, audio } = await setup(undefined, (track) => played.push(track.key));
+  const personal = song(1);
+  const roomNext = song(3, 'netease');
+  queue.restore([personal, song(2)]);
+  await player.play(personal);
+  audio.currentTime = 9;
+  const RoomQueue = queue.constructor;
+  const roomQueue = new RoomQueue();
+  roomQueue.restore([personal, roomNext]);
+  player.enterRoom({ role: 'host', queue: roomQueue, onPlayback: (state) => updates.push(state) });
+  assert.equal(player.get().currentTime, 9);
+  assert.equal(audio.paused, false);
+  await player.next();
+  assert.equal(updates.at(-1).track, roomNext);
+  assert.deepEqual(played, ['local:1', 'netease:3']);
+  assert.equal(queue.next(personal.key).sourceId, '2');
+  player.leaveRoom();
+  assert.equal(audio.paused, true);
+  player.destroy();
+});
+
+it('房间音源发生错误后重试会重新加载同一首歌', async () => {
+  let requests = 0;
+  const { player, audio } = await setup(async () => `/source-${++requests}`);
+  const track = song(5);
+  audio.readyState = 1;
+  audio.duration = 42;
+  player.enterRoom({ role: 'member' });
+  await player.applyRoomPlayback(track, false, () => 3);
+  audio.error = { code: 2 };
+  audio.load = () => {
+    audio.error = null;
+  };
+  await player.applyRoomPlayback(track, false, () => 8);
+  assert.equal(audio.src, '/source-2');
+  assert.equal(audio.currentTime, 8);
+  player.destroy();
+});
 async function setup(resolveUrl = async (track) => `/${track.source}/${track.sourceId}`, onPlayed) {
   const { createPlayerController } = await import('../frontend/src/features/player/player-core.ts');
   const { MusicQueue } = await import('../frontend/src/features/queue/model.ts');

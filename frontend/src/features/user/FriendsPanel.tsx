@@ -25,6 +25,19 @@ function errorMessage(error: unknown) {
   return error instanceof FriendsError ? error.message : '操作暂不可用，请重试';
 }
 
+function FriendAvatar({ url }: { url?: string | null }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <span className="friends-row-icon" aria-hidden="true">
+      {url && !failed ? (
+        <img src={url} alt="" loading="lazy" onError={() => setFailed(true)} />
+      ) : (
+        <Icon name="user" />
+      )}
+    </span>
+  );
+}
+
 export function FriendsPanel({
   active,
   onDialogChange,
@@ -241,9 +254,7 @@ export function FriendsPanel({
               const date = new Date(row.date);
               return (
                 <li key={row.id} className="friends-row">
-                  <span className="friends-row-icon">
-                    <Icon name="user" />
-                  </span>
+                  <FriendAvatar key={row.avatarUrl} url={row.avatarUrl} />
                   <strong>{row.label}</strong>
                   {Number.isFinite(date.getTime()) && (
                     <time dateTime={row.date}>{dateFormat.format(date)}</time>

@@ -12,6 +12,10 @@ import {
 } from '../features/music-library/search-album.ts';
 import { PlayerView } from '../features/player/PlayerView.tsx';
 import { SettingsDialog } from '../features/settings/SettingsDialog.tsx';
+import {
+  readKeepPlayerVisible,
+  saveKeepPlayerVisible,
+} from '../features/settings/player-visibility.ts';
 import { Brand, Icon } from '../shared/react/ui.tsx';
 import { ErrorBoundary } from '../shared/react/ErrorBoundary.tsx';
 import type { PlayerCommands, WorkspaceProps, WorkspaceRefs } from './types.ts';
@@ -65,15 +69,22 @@ export function WorkspaceView({
     footprintRevision = 0,
     recentPlaybackRevision = 0,
     onLogout,
+    onAccountClosed,
+    onOpenRoom,
+    onPersonalQueueReady,
     initialIndex = 0,
   } = workspace;
   const { archive, sceneContainer, library, playerView, settings, user, footprint, inputRef } =
     refs;
   const { page, route, visited, show, songQuery, setSongQuery } = navigation;
   const [searchAlbum, setSearchAlbum] = useState<SearchAlbumSelection>();
+  const [keepPlayerVisible, setKeepPlayerVisible] = useState(readKeepPlayerVisible);
+  const changePlayerVisibility = (enabled: boolean) => {
+    saveKeepPlayerVisible(enabled);
+    setKeepPlayerVisible(enabled);
+  };
   const closeSearch = () => setSongQuery(null);
-  const { scene, entryPhase, pageEntryPhase, entering, playbackMotion, changePlaybackMotion } =
-    archiveScene;
+  const { scene, entryPhase, pageEntryPhase, entering } = archiveScene;
   const { albums, refresh } = usePersonalAlbums(client, page === 'archive', recentPlaybackRevision);
   const collectionChanged = useCallback(() => {
     refresh();
@@ -151,6 +162,7 @@ export function WorkspaceView({
       <section
         className="album-wave-stage"
         data-wave-field
+        tabIndex={0}
         aria-label="三维专辑档案选择"
         inert={page !== 'archive' || entering}
       >
@@ -223,8 +235,11 @@ export function WorkspaceView({
           root={archive}
           selectedAlbum={selected}
           defaultTrack={albumTrack(selected)}
+          keepPlayerVisible={keepPlayerVisible}
           onExpandedChanged={onExpandedChanged}
           collectionChanged={collectionChanged}
+          onOpenRoom={onOpenRoom}
+          onPersonalQueueReady={onPersonalQueueReady}
         />
       </div>
       {songQuery && (
@@ -253,10 +268,15 @@ export function WorkspaceView({
       )}
       <SettingsDialog
         role={role}
-        playbackMotion={playbackMotion}
-        onPlaybackMotionChange={changePlaybackMotion}
+        playbackMotion={archiveScene.playbackMotion}
+        onPlaybackMotionChange={archiveScene.changePlaybackMotion}
+        lowArchiveQuality={archiveScene.lowArchiveQuality}
+        onLowArchiveQualityChange={archiveScene.changeLowArchiveQuality}
+        keepPlayerVisible={keepPlayerVisible}
+        onKeepPlayerVisibleChange={changePlayerVisibility}
         ref={settings}
         logout={onLogout}
+        onAccountClosed={onAccountClosed}
         onOpen={() => onSettingsOpenChanged(true)}
         onClose={() => onSettingsOpenChanged(false)}
       />

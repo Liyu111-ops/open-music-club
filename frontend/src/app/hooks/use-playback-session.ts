@@ -4,7 +4,7 @@ import {
   createPlayerController,
   type PlayerController,
 } from '../../features/player/player-core.ts';
-import { resolvePlaybackUrl } from '../../services/music/search.ts';
+import { resolvePlaybackSource } from '../../services/music/search.ts';
 import { createFootprintClient, durationToMs } from '../../services/music/footprint.ts';
 import {
   createPersonalLibraryClient,
@@ -32,7 +32,8 @@ export function usePlaybackSession() {
     let lastSave: Promise<unknown> = Promise.resolve();
     const player = createPlayerController({
       queue,
-      resolveUrl: (track, signal) => resolvePlaybackUrl(track, undefined, signal),
+      resolveUrl: (track, signal, quality) =>
+        resolvePlaybackSource(track, undefined, signal, quality),
       onPlayed: async (track) => {
         if (lifetime.signal.aborted || track.kind !== 'song') return;
         // 本会话内即使两次开播落在同一毫秒，后端也能识别更新的曲目。

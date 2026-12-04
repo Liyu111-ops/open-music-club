@@ -99,7 +99,9 @@
   }
 }
 
-.wake-slider__handle:focus-visible {
-  outline: 2px solid var(--player-ambient-accent, var(--amber));
-  outline-offset: 3px;
+.wake-slider__track:has(> .wake-slider__handle:focus-visible) .wake-slider__bar {
+  background-color: color-mix(in srgb, var(--player-ambient-accent) 35%, var(--ws-track));
+}
+.wake-slider__track:has(> .wake-slider__handle:focus-visible) .wake-slider__bar[data-on='true'] {
+  background-color: var(--player-ambient-accent);
 }

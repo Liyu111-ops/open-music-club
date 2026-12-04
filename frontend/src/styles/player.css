@@ -7,7 +7,7 @@
   display: grid;
   grid-template-columns:
     minmax(355px, 29%) minmax(340px, 29%) minmax(155px, 12%) minmax(140px, 11%)
-    90px 1fr;
+    minmax(90px, 112px) 1fr;
   align-items: center;
   min-height: 106px;
   padding: 0 3.2%;
@@ -394,32 +394,23 @@
   border-radius: 50%;
   appearance: none;
   -webkit-appearance: none;
-  background: var(--color-accent-08);
+  background: var(--volume-thumb, var(--color-accent-08));
 }
 .player-volume input::-moz-range-thumb {
   width: 9px;
   height: 9px;
   border: 0;
   border-radius: 50%;
-  background: var(--color-accent-08);
+  background: var(--volume-thumb, var(--color-accent-08));
 }
 .player-volume input:focus-visible {
-  outline: 2px solid var(--color-accent-08);
-  outline-offset: 5px;
+  --volume-thumb: var(--ink);
 }
 .player-tail {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
-  gap: 12px;
   padding-left: 16px;
-}
-.player-tail p {
-  margin: 0;
-  color: var(--color-text-30);
-  font-size: 0.45rem;
-  letter-spacing: 0.15em;
-  line-height: 1.65;
 }
 .player-open {
   display: flex;
@@ -442,6 +433,8 @@
   gap: 9px;
   justify-content: center;
   align-items: center;
+  justify-self: end;
+  width: min(90px, 100%);
   height: 48px;
   padding: 0;
   border: 0;
@@ -559,9 +552,11 @@
 .player-queue-panel li:has([data-search-open-album]) {
   cursor: pointer;
 }
-.player-queue-panel [data-search-open-album]:hover strong,
-.player-queue-panel [data-search-open-album]:focus-visible strong {
+.player-queue-panel [data-search-open-album]:hover strong {
   text-decoration: underline;
+}
+.player-queue-panel [data-search-open-album]:focus-visible strong {
+  color: var(--keyboard-focus-color);
 }
 .player-queue-panel li strong,
 .player-queue-panel li small {

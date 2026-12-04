@@ -107,7 +107,7 @@ function createPersonalLibraryService({ database, neteaseService }) {
       const rows = database
         .prepare(
           `SELECT m.*, u.nickname AS uploader_nickname
-        FROM uploaded_music m JOIN users u ON u.id = m.uploader_id
+        FROM uploaded_music m LEFT JOIN users u ON u.id = m.uploader_id
         WHERE m.id IN (${placeholders})`,
         )
         .all(...localIds);

@@ -1,6 +1,110 @@
 const { test, expect } = require('@playwright/test');
 const { mockWorkspace: prepareWorkspace } = require('./workspace-fixture');
+const { installBusinessScene } = require('./business-test');
 const mockWorkspace = (page) => prepareWorkspace(page, 'user', undefined, false, true);
+
+test('顶部 Dock 键盘焦点复用悬停弹跳并显示实线', async ({ page }) => {
+  await installBusinessScene(page.context());
+  await prepareWorkspace(page);
+  await expect(page.locator('[data-album-archive]')).toHaveAttribute('data-entry-phase', 'ready');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const nav = (name) => page.locator(`[data-nav="${name}"]`);
+  const user = nav('user');
+  const icon = user.locator('.ui-icon');
+  const animation = (locator) =>
+    locator.evaluate((element) => {
+      const style = getComputedStyle(element);
+      return [
+        style.animationName,
+        style.animationDuration,
+        style.animationTimingFunction,
+        style.animationIterationCount,
+      ];
+    });
+  const underline = (locator) =>
+    locator.evaluate((element) => getComputedStyle(element, '::after').borderBottomStyle);
+  await user.hover();
+  const hover = await animation(icon);
+  expect(hover).toEqual(['ui-icon-bob', '0.42s', 'ease-in-out', '1']);
+  await page.mouse.move(0, 0);
+
+  for (const tab of ['library', 'search', 'footprint', 'user']) {
+    await page.keyboard.press('ArrowRight');
+    await expect(nav(tab)).toBeFocused();
+    await expect(nav(tab)).toHaveCSS('outline-style', 'none');
+    expect(await underline(nav(tab))).toBe('solid');
+    expect(await animation(nav(tab).locator('.ui-icon'))).toEqual(hover);
+  }
+  await page.keyboard.press('Enter');
+  await expect(user).toHaveAttribute('aria-current', 'page');
+  await expect(user).toBeFocused();
+  expect(await underline(user)).toBe('solid');
+  await page.keyboard.press('ArrowRight');
+  await expect(nav('settings')).toBeFocused();
+  expect(await underline(user)).toBe('solid');
+  expect(await animation(nav('settings').locator('.ui-icon'))).toEqual(hover);
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await underline(nav('settings'))).toBe('solid');
+  await expect(nav('settings').locator('.ui-icon')).toHaveCSS('animation-name', 'none');
+});
+
+async function expectFocusTint(page, control, property, sample = control) {
+  await page.keyboard.press('Tab');
+  await control.blur();
+  const color = () =>
+    sample.evaluate((element, key) => getComputedStyle(element).getPropertyValue(key), property);
+  const before = await color();
+  await control.focus();
+  await expect(control).toBeFocused();
+  await expect(control).toHaveCSS('outline-style', 'none');
+  await expect.poll(color).not.toBe(before);
+}
+
+test('三维墙、歌曲操作、设置开关和音量滑块通过颜色呈现键盘焦点', async ({ page }) => {
+  await installBusinessScene(page.context());
+  await prepareWorkspace(page);
+  await expect(page.locator('[data-album-archive]')).toHaveAttribute('data-entry-phase', 'ready');
+  await expectFocusTint(
+    page,
+    page.locator('[data-wave-field]'),
+    'color',
+    page.locator('[data-album-counter]'),
+  );
+  await page.locator('[data-nav="user"]').click();
+  const uploads = page.locator('[data-user-tab="uploads"]');
+  await expectFocusTint(page, uploads, 'color', uploads.locator('strong'));
+  await uploads.click();
+  const play = page.locator('[data-user-play]').first();
+  await expect(play).toBeEnabled();
+  await expectFocusTint(page, play, 'color');
+
+  await page.locator('[data-nav="settings"]').click();
+  const quality = page.getByRole('switch', { name: '降低三维档案墙画质' });
+  const thumb = quality.locator('.squish-switch__thumb');
+  for (const theme of ['light', 'dark']) {
+    await page.locator(`button[data-theme-preference="${theme}"]`).click();
+    await expectFocusTint(page, quality, 'background-color', thumb);
+  }
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-settings-dialog]')).toBeHidden();
+  await page.locator('[data-player-open]').press('Enter');
+  const expanded = page.locator('[data-player-expanded]');
+  const volume = expanded.getByRole('slider', { name: '音量' });
+  await expectFocusTint(
+    page,
+    volume,
+    'background-color',
+    expanded.locator('.wake-slider__bar').first(),
+  );
+});
+
+test('登录输入和复选框通过颜色呈现键盘焦点', async ({ page }) => {
+  await page.goto('/login');
+  await expectFocusTint(page, page.locator('#email'), 'background-color');
+  const remember = page.getByRole('checkbox', { name: '保持登录状态' });
+  await expectFocusTint(page, remember, 'background-color', remember.locator('..'));
+});
 
 test('工坊预览对齐、原版色块及窄屏配色', async ({ page }, info) => {
   await mockWorkspace(page);
@@ -83,6 +187,7 @@ test('真实档案模型首帧与键盘选择', async ({ page }) => {
     .poll(async () => Number(await scene.getAttribute('data-acceptance-frames')))
     .toBeGreaterThan(0);
   const selection = await scene.getAttribute('data-acceptance-selection');
+  await page.locator('[data-wave-field]').focus();
   await page.keyboard.press('ArrowDown');
   await expect.poll(() => scene.getAttribute('data-acceptance-selection')).not.toBe(selection);
 });

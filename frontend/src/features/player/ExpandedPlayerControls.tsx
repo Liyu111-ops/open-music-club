@@ -6,6 +6,7 @@ import { Icon } from '../../shared/react/ui.tsx';
 export function ExpandedPlayerControls(props: {
   active: boolean;
   playing: boolean;
+  following?: boolean;
   seekable: boolean;
   fraction: number;
   current: string;
@@ -58,6 +59,7 @@ export function ExpandedPlayerControls(props: {
           type="button"
           data-expanded-toggle
           aria-label={props.playing ? '暂停' : '播放'}
+          disabled={props.following}
           onClick={props.onToggle}
         >
           <Icon name={props.playing ? 'playerPause' : 'playerPlay'} filled />
@@ -100,6 +102,7 @@ export function ExpandedPlayerControls(props: {
           aria-label="播放队列"
           aria-expanded={props.queueOpen}
           aria-controls="player-queue-panel"
+          disabled={props.following}
           onClick={props.onQueue}
         >
           <Icon name="queue" />

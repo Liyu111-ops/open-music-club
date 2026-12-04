@@ -1,6 +1,7 @@
 const { test, expect, installBusinessScene } = require('./business-test');
 const { useIsolatedBusinessServer } = require('./isolated-server');
 const { AVATAR, PASSWORD } = require('./fixtures');
+const sharp = require('sharp');
 
 const port = 4337;
 const origin = `http://127.0.0.1:${port}`;
@@ -30,6 +31,15 @@ async function submit(page, panel, email) {
   await expect(panel.getByText('申请已提交', { exact: true })).toBeVisible();
 }
 
+async function uploadAvatar(page, image) {
+  const token = await page.request.get('/api/security/csrf-token');
+  const uploaded = await page.request.put('/api/me/avatar', {
+    headers: { Origin: origin, 'X-CSRF-Token': (await token.json()).csrfToken },
+    multipart: { file: { name: 'friend-avatar.png', mimeType: 'image/png', buffer: image } },
+  });
+  expect(uploaded.status()).toBe(200);
+}
+
 test('好友页使用真实双账号接口完成提交、拒绝、接受、撤回与解除', async ({ page, browser }) => {
   const other = await browser.newContext({ baseURL: origin, reducedMotion: 'reduce' });
   try {
@@ -39,6 +49,12 @@ test('好友页使用真实双账号接口完成提交、拒绝、接受、撤�
       openFriends(page, AVATAR),
       openFriends(recipientPage, PASSWORD),
     ]);
+    const avatar = await sharp({
+      create: { width: 96, height: 96, channels: 3, background: '#997350' },
+    })
+      .png()
+      .toBuffer();
+    await uploadAvatar(page, avatar);
     await expect(sender.getByText('还没有好友')).toBeVisible();
     const add = sender.getByRole('button', { name: '添加好友' });
     await expect(add).toHaveText('＋');
@@ -81,6 +97,7 @@ test('好友页使用真实双账号接口完成提交、拒绝、接受、撤�
 
     await recipient.getByRole('button', { name: '收到的请求' }).click();
     await expect(recipient.getByText('工坊隔离验收成员', { exact: true })).toBeVisible();
+    await expect(recipient.locator('.friends-row-icon img')).toHaveCount(0);
     await recipient.getByRole('button', { name: '拒绝', exact: true }).click();
     await expect(recipient.getByText('没有待处理的请求')).toBeVisible();
     await sender.getByRole('button', { name: '已提交' }).click();
@@ -107,8 +124,30 @@ test('好友页使用真实双账号接口完成提交、拒绝、接受、撤�
 
     await sender.getByRole('button', { name: '好友列表' }).click();
     await expect(sender.getByText('密码流程验收成员', { exact: true })).toBeVisible();
+    await expect(sender.locator('.friends-row-icon svg')).toBeVisible();
+    await expect(sender.locator('.friends-row-icon img')).toHaveCount(0);
     await recipient.getByRole('button', { name: '好友列表' }).click();
     await expect(recipient.getByText('工坊隔离验收成员', { exact: true })).toBeVisible();
+    const image = recipient.locator('.friends-row-icon img');
+    await expect.poll(() => image.evaluate((node) => node.naturalWidth)).toBeGreaterThan(0);
+    const avatarUrl = await image.getAttribute('src');
+    // 更新头像版本，确保失败场景发起新请求，不复用当前页面上已经解码的图片。
+    await uploadAvatar(page, avatar);
+    const avatarPath = new URL(avatarUrl, origin).pathname;
+    await recipientPage.route(
+      (url) => url.pathname === avatarPath,
+      (route) => route.fulfill({ status: 404 }),
+      { times: 1 },
+    );
+    await recipient.getByRole('button', { name: '收到的请求' }).click();
+    await expect(recipient.getByText('没有待处理的请求')).toBeVisible();
+    const failed = recipientPage.waitForResponse(
+      (response) => new URL(response.url()).pathname === avatarPath && response.status() === 404,
+    );
+    await recipient.getByRole('button', { name: '好友列表' }).click();
+    expect((await failed).url()).not.toBe(new URL(avatarUrl, origin).href);
+    await expect(recipient.locator('.friends-row-icon svg')).toBeVisible();
+    await expect(image).toHaveCount(0);
     await sender.getByRole('button', { name: '解除好友', exact: true }).click();
     const remove = page.getByRole('dialog', { name: '解除好友' });
     await expect(remove).toBeVisible();
@@ -116,6 +155,7 @@ test('好友页使用真实双账号接口完成提交、拒绝、接受、撤�
     await expect(sender.getByText('还没有好友')).toBeVisible();
     await recipient.getByRole('button', { name: '好友列表' }).click();
     await expect(recipient.getByText('还没有好友')).toBeVisible();
+    expect((await recipientPage.request.get(avatarUrl)).status()).toBe(404);
   } finally {
     await other.close();
   }

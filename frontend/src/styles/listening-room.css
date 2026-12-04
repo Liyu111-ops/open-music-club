@@ -1,0 +1,56 @@
+.user-create-dialog.listening-room-dialog {
+  box-sizing: border-box;
+  width: min(560px, calc(100% - 36px));
+  max-height: calc(100dvh - 36px);
+  padding: 52px clamp(18px, 4vw, 32px) clamp(18px, 4vw, 32px);
+}
+.listening-room-dialog p {
+  margin-block: 12px;
+  font-size: 0.85rem;
+}
+.listening-room-members {
+  display: grid;
+  gap: 8px;
+  margin-block: 16px;
+  padding: 0;
+  list-style: none;
+}
+.listening-room-members li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 6px;
+  border-bottom: 1px solid var(--color-border-50);
+  overflow-wrap: anywhere;
+}
+.listening-room-members small {
+  flex-shrink: 0;
+}
+.listening-room-entry {
+  display: grid;
+  gap: 12px;
+}
+.listening-room-entry-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.listening-room-dialog .listening-room-entry p {
+  margin: 0;
+}
+.listening-room-actions {
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.listening-room-notice {
+  position: fixed;
+  z-index: 60;
+  inset-inline-end: 20px;
+  inset-block-end: 118px;
+  max-width: min(320px, calc(100% - 40px));
+  padding: 10px 14px;
+  border: 1px solid var(--color-border-52);
+  background: var(--color-surface-48);
+  color: var(--color-text-01);
+}
