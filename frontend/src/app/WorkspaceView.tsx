@@ -18,6 +18,7 @@ import {
 } from '../features/settings/player-visibility.ts';
 import { Brand, Icon } from '../shared/react/ui.tsx';
 import { ErrorBoundary } from '../shared/react/ErrorBoundary.tsx';
+import PostOfficeAdapter from '../post-office/PostOfficeAdapter.tsx';
 import type { PlayerCommands, WorkspaceProps, WorkspaceRefs } from './types.ts';
 import type { useWorkspaceNavigation } from './hooks/use-workspace-navigation.ts';
 import type { useWorkspaceScene } from './hooks/use-workspace-scene.ts';
@@ -29,6 +30,7 @@ const FootprintPage = lazy(() => import('../features/footprint/FootprintPage.tsx
 const tabs = [
   ['library', '音乐库', 'library'],
   ['search', '搜索', 'search'],
+  ['post', '邮局', 'comment'],
   ['footprint', '音乐足迹', 'route'],
   ['user', '用户', 'user'],
 ] as const;
@@ -209,6 +211,16 @@ export function WorkspaceView({
                 changed={() => {
                   void playerCommands.syncLiked();
                 }}
+              />
+            )}
+          </div>
+          <div data-post-host>
+            {visited.has('post') && (
+              <PostOfficeAdapter
+                active={page === 'post'}
+                role={role}
+                play={playerCommands.play}
+                enqueue={playerCommands.enqueue}
               />
             )}
           </div>

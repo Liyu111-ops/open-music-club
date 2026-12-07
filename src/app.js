@@ -25,6 +25,9 @@ const { createAccountClosureRouter } = require('./routes/accountClosure.routes')
 const { createFootprintRouter } = require('./routes/footprint.routes');
 const { createAvatarStudioRouter } = require('./routes/avatarStudio.routes');
 const { createFriendsRouter } = require('./routes/friends.routes');
+const { createPostOfficeRouter } = require('./routes/postOffice.routes');
+const { createPostOfficeConfig } = require('./config/postOffice');
+const { createPostOfficeNotifier } = require('./services/postOfficeNotifier.service');
 const { createListeningRoomsRouter } = require('./routes/listeningRooms.routes');
 const { createListeningRoomService } = require('./services/listeningRoom.service');
 const {
@@ -48,6 +51,7 @@ function createApp({
   infrastructure = {},
   twoFactor = {},
   mail = {},
+  postOffice = {},
 }) {
   neteaseService ||= createNeteaseService({ auth: neteaseAuth });
   if (!sessionSecret) {
@@ -211,6 +215,17 @@ function createApp({
       service: app.locals.listeningRooms,
       limiter: rateLimiters?.listeningRooms,
       joinLimiter: rateLimiters?.listeningRoomJoin,
+    }),
+  );
+  app.use(
+    '/api/post',
+    requireLogin,
+    ...(rateLimiters ? [rateLimiters.personalLibrary] : []),
+    createPostOfficeRouter({
+      database,
+      config: createPostOfficeConfig(postOffice.config),
+      notifier: postOffice.notifier ?? createPostOfficeNotifier(),
+      clock: postOffice.clock,
     }),
   );
   app.use(
